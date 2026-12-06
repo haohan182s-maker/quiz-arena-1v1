@@ -1,0 +1,1278 @@
+const bgm = (() => {
+  let ctx = null;
+  let intervalId = null;
+  let step = 0;
+  let enabled = true;
+
+  // Bassline & arpeggio nhịp nhanh gây cấn (tần số Hz)
+  const bassNotes = [110, 110, 130.81, 110, 146.83, 146.83, 164.81, 130.81];
+  const leadNotes = [440, 0, 523.25, 587.33, 659.25, 587.33, 523.25, 493.88];
+
+  function ensureContext() {
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) ctx = new AudioCtx();
+    }
+    if (ctx && ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, duration, type, gainVal, slideToFreq = null) {
+    if (!ctx || !enabled || freq <= 0) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideToFreq) {
+      osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
+    }
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function tick() {
+    if (!ctx || !enabled) return;
+    const idx = step % bassNotes.length;
+
+    // Bass dồn dập
+    playTone(bassNotes[idx], 0.16, "sawtooth", 0.045);
+
+    // Nhịp kick trống trầm mỗi 2 phách
+    if (step % 2 === 0) {
+      playTone(135, 0.12, "sine", 0.09, 42);
+    }
+
+    // Nốt dẫn căng thẳng
+    if (leadNotes[idx] > 0) {
+      playTone(leadNotes[idx], 0.13, "triangle", 0.032);
+    }
+
+    step++;
+  }
+
+  function start() {
+    ensureContext();
+    if (!ctx || intervalId !== null) return;
+    enabled = true;
+    tick();
+    // 165ms mỗi bước -> tiết tấu nhanh, dồn dập
+    intervalId = setInterval(tick, 165);
+  }
+
+  function stop() {
+    if (intervalId !== null) {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
+  }
+
+  return { start, stop };
+})();
+// Danh sách nhân vật — thay link img bằng link ảnh trực tiếp của bạn
+const CHARACTERS = [
+  {
+    id: "nobita",
+    name: "Nobita",
+    shortName: "Nobita",
+    img: "https://cdna.artstation.com/p/assets/images/images/059/854/746/large/escape-all-002.jpg?1677270490", // Dán link ảnh Nobita
+    battleImg: "https://i.postimg.cc/W1xs5Yy6/dfvnqh4-22dbca51-cbd5-452a-9f4d-f229b6b577be.png",
+    maxHp: 115,
+    atk: 20,
+    counterAtk: 18
+  },
+  {
+    id: "doraemon",
+    name: "Doraemon",
+    shortName: "Doraemon",
+    img: "https://i.pinimg.com/736x/83/db/b8/83dbb827c5416b02c12b1aa30de233cd.jpg", 
+    battleImg: "https://i.postimg.cc/vTKKGkfx/hinh-anh-doremon-an-banh-033147221.png",// Dán link ảnh Doraemon
+    maxHp: 105,
+    atk: 24,
+    counterAtk: 20
+  },
+  {
+    id: "meliodas",
+    name: "Meliodas",
+    shortName: "Meliodas",
+    img: "https://freepngimg.com/thumb/anime/111028-meliodas-free-hd-image.png", // Dán link ảnh Meliodas
+    battleImg: "https://i.postimg.cc/hPgKX3zP/111206-deadly-the-seven-meliodas-sins.png",
+    maxHp: 100,
+    atk: 26,
+    counterAtk: 21
+  },
+  {
+    id: "aizen",
+    name: "Aizen",
+    shortName: "Aizen",
+    img: "https://i.pinimg.com/736x/4e/87/eb/4e87eba4870e98df1286b8701c7ef6ed.jpg", // Dán link ảnh Aizen
+    battleImg: "https://i.postimg.cc/zv84G6dt/31994ca322af8bba75d3e703e8d95fc9.png",
+    maxHp: 95,
+    atk: 28,
+    counterAtk: 20
+  },
+  {
+    id: "luffy",
+    name: "Luffy",
+    shortName: "Luffy",
+    img: "https://i.pinimg.com/1200x/21/04/61/210461817ae787181fd62449edd362c2.jpg", // Dán link ảnh Luffy
+    battleImg: "https://i.postimg.cc/ncwSyXJh/9c5b138d075cd620a151956d43b50c4f.png",
+    maxHp: 110,
+    atk: 23,
+    counterAtk: 19
+  },
+  {
+    id: "goku",
+    name: "Goku",
+    shortName: "Goku",
+    img: "https://i.pinimg.com/1200x/68/29/2b/68292b3bd159090ad74b0329a62f370b.jpg", // Dán link ảnh Goku
+     battleImg: "https://i.postimg.cc/wB5VjvSs/374-3741235-ssj-goku-png-son-goku-ssj-render-transparent.png",
+    maxHp: 100,
+    atk: 27,
+    counterAtk: 20
+  },
+  {
+    id: "beerus",
+    name: "Beerus",
+    shortName: "Beerus",
+    img: "https://www.pngitem.com/pimgs/m/113-1133893_bills-dragon-ball-png-png-download-beerus-dragon.png", // Dán link ảnh Beerus
+    battleImg: "https://i.postimg.cc/Gt6YQwZP/beerus-11563289576flts8wgzwo.png",
+    maxHp: 95,
+    atk: 30,
+    counterAtk: 22
+  },
+  {
+    id: "saitama",
+    name: "Saitama",
+    shortName: "Saitama",
+    img: "https://i.pinimg.com/736x/d0/29/34/d02934fcbc2667e35247416d6e5d1061.jpg", // Dán link ảnh Saitama
+    battleImg: "https://i.postimg.cc/0ysZRD4v/abfddd99f1af98cf44c75fe026b36baa.png",
+    maxHp: 90,
+    atk: 34,
+    counterAtk: 22
+  }
+];
+const CHAR_MODELS = {
+  nobita: {
+    bg1: "#1e3a8a",
+    bg2: "#38bdf8",
+    hair: "#1e293b",
+    shirt: "#facc15",
+    pants: "#1d4ed8",
+    prop: "glasses",
+    tag: "👓"
+  },
+  doraemon: {
+    bg1: "#0369a1",
+    bg2: "#38bdf8",
+    hair: "#0284c7",
+    shirt: "#0ea5e9",
+    pants: "#0ea5e9",
+    prop: "bell",
+    tag: "🔔"
+  },
+  meliodas: {
+    bg1: "#713f12",
+    bg2: "#facc15",
+    hair: "#fde047",
+    shirt: "#16a34a",
+    pants: "#1e293b",
+    prop: "sword",
+    tag: "⚔️"
+  },
+  aizen: {
+    bg1: "#3b0764",
+    bg2: "#c084fc",
+    hair: "#78350f",
+    shirt: "#f8fafc",
+    pants: "#0f172a",
+    prop: "glasses",
+    tag: "✨"
+  },
+  luffy: {
+    bg1: "#7f1d1d",
+    bg2: "#f87171",
+    hair: "#0f172a",
+    shirt: "#dc2626",
+    pants: "#2563eb",
+    prop: "hat",
+    tag: "👒"
+  },
+  goku: {
+    bg1: "#7c2d12",
+    bg2: "#fb923c",
+    hair: "#0f172a",
+    shirt: "#ea580c",
+    pants: "#1d4ed8",
+    prop: "spiky",
+    tag: "🔥"
+  },
+  beerus: {
+    bg1: "#4c1d95",
+    bg2: "#a855f7",
+    hair: "#7e22ce",
+    shirt: "#0f172a",
+    pants: "#6b21a8",
+    prop: "ears",
+    tag: "⚡"
+  },
+  saitama: {
+    bg1: "#854d0e",
+    bg2: "#fde047",
+    hair: "none",
+    shirt: "#facc15",
+    pants: "#f8fafc",
+    prop: "cape",
+    tag: "👊"
+  }
+};
+
+function renderPropSvg(prop, shirtColor) {
+  if (prop === "glasses") {
+    return `
+      <circle cx="103" cy="96" r="13" fill="rgba(255,255,255,0.22)" stroke="#0f172a" stroke-width="3.2"/>
+      <circle cx="137" cy="96" r="13" fill="rgba(255,255,255,0.22)" stroke="#0f172a" stroke-width="3.2"/>
+      <line x1="116" y1="96" x2="124" y2="96" stroke="#0f172a" stroke-width="3.2"/>
+    `;
+  }
+  if (prop === "hat") {
+    return `
+      <ellipse cx="120" cy="56" rx="64" ry="12" fill="#facc15" stroke="#0f172a" stroke-width="3.5"/>
+      <path d="M84 56 Q120 20 156 56 Z" fill="#facc15" stroke="#0f172a" stroke-width="3.5"/>
+      <rect x="86" y="49" width="68" height="7" fill="#dc2626"/>
+    `;
+  }
+  if (prop === "spiky") {
+    return `
+      <polygon points="74,78 62,48 92,62 102,32 120,58 138,30 148,60 178,46 166,78" fill="#0f172a"/>
+    `;
+  }
+  if (prop === "ears") {
+    return `
+      <polygon points="76,72 56,22 98,56" fill="#7e22ce" stroke="#0f172a" stroke-width="3.5"/>
+      <polygon points="164,72 184,22 142,56" fill="#7e22ce" stroke="#0f172a" stroke-width="3.5"/>
+    `;
+  }
+  if (prop === "bell") {
+    return `
+      <circle cx="120" cy="154" r="11" fill="#facc15" stroke="#0f172a" stroke-width="3"/>
+      <line x1="110" y1="154" x2="130" y2="154" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="120" cy="158" r="3" fill="#0f172a"/>
+    `;
+  }
+  if (prop === "sword") {
+    return `
+      <line x1="176" y1="70" x2="196" y2="220" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>
+      <line x1="172" y1="186" x2="202" y2="186" stroke="#facc15" stroke-width="5"/>
+    `;
+  }
+  if (prop === "cape") {
+    return `
+      <path d="M74 148 L42 242 L198 242 L166 148 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="3.5"/>
+    `;
+  }
+  return `<circle cx="120" cy="152" r="7" fill="${shirtColor}" stroke="#0f172a" stroke-width="2.5"/>`;
+}
+
+function getCharacterModelDataUrl(char) {
+  const m = CHAR_MODELS[char.id] || {
+    bg1: "#1e293b",
+    bg2: "#38bdf8",
+    hair: "#0f172a",
+    shirt: "#38bdf8",
+    pants: "#1e293b",
+    prop: "none",
+    tag: "★"
+  };
+
+  const headFill = char.id === "doraemon" ? "#0ea5e9" : char.id === "beerus" ? "#7e22ce" : "#fde68a";
+  const hairBlock =
+    m.hair === "none"
+      ? ""
+      : `<path d="M74 84 Q120 34 166 84 Q152 56 120 58 Q88 56 74 84 Z" fill="${m.hair}" stroke="#0f172a" stroke-width="3.5"/>`;
+
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+      <defs>
+        <radialGradient id="auraGrad" cx="50%" cy="48%" r="52%">
+          <stop offset="0%" stop-color="${m.bg2}" stop-opacity="0.65"/>
+          <stop offset="100%" stop-color="${m.bg1}" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="120" cy="145" rx="102" ry="118" fill="url(#auraGrad)"/>
+      ${renderPropSvg(m.prop, m.shirt)}
+      <!-- Thân áo -->
+      <path d="M72 152 Q120 134 168 152 L176 212 L64 212 Z" fill="${m.shirt}" stroke="#0f172a" stroke-width="4"/>
+      <!-- Chân / Quần -->
+      <rect x="82" y="210" width="32" height="36" rx="6" fill="${m.pants}" stroke="#0f172a" stroke-width="3.5"/>
+      <rect x="126" y="210" width="32" height="36" rx="6" fill="${m.pants}" stroke="#0f172a" stroke-width="3.5"/>
+      <!-- Đầu -->
+      <circle cx="120" cy="96" r="44" fill="${headFill}" stroke="#0f172a" stroke-width="4"/>
+      ${hairBlock}
+      <!-- Mắt & miệng -->
+      <circle cx="103" cy="96" r="5" fill="#0f172a"/>
+      <circle cx="137" cy="96" r="5" fill="#0f172a"/>
+      <path d="M106 115 Q120 125 134 115" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+      <!-- Huy hiệu góc -->
+      <circle cx="178" cy="64" r="20" fill="rgba(15,23,42,0.8)" stroke="${m.bg2}" stroke-width="2.5"/>
+      <text x="178" y="72" text-anchor="middle" font-size="20">${m.tag}</text>
+    </svg>
+  `.trim();
+
+  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+}
+
+function getCharVisualSrc(char) {
+  if (char && typeof char.img === "string" && char.img.trim() !== "") {
+    return char.img.trim();
+  }
+  return getCharacterModelDataUrl(char);
+}
+let selectedA = CHARACTERS[0];
+let selectedB = CHARACTERS[1];
+
+let hpA = 100;
+let hpB = 100;
+let turnCount = 0;
+let currentQuestion = null;
+
+const QUESTION_TIME_MS = 20000;;
+let timerId = null;
+let startTime = 0;
+let isLocked = true; // Chờ chọn nhân vật xong mới mở khóa
+
+const selectScreen = document.getElementById("char-select-screen");
+const pickAList = document.getElementById("pick-a-list");
+const pickBList = document.getElementById("pick-b-list");
+function safeEnterBattle(e) {
+  if (e) e.preventDefault();
+
+  try {
+    if (typeof stopTimer === "function") stopTimer();
+    isPaused = false;
+    isLocked = false;
+    turnCount = 0;
+
+    const maxHpA = (selectedA && selectedA.maxHp) || 100;
+    const maxHpB = (selectedB && selectedB.maxHp) || 100;
+    hpA = maxHpA;
+    hpB = maxHpB;
+
+    if (typeof applySelectedCharacters === "function") applySelectedCharacters();
+    if (typeof updateHP === "function") updateHP();
+
+    const overlay = document.getElementById("winner-overlay");
+    const picker = document.getElementById("char-select-screen");
+    if (overlay) overlay.classList.add("hidden");
+    if (picker) picker.classList.add("hidden");
+
+    if (logEl && selectedA && selectedB) {
+      logEl.textContent = `${selectedA.shortName} (${maxHpA} HP) vs ${selectedB.shortName} (${maxHpB} HP) — Bắt đầu!`;
+    }
+
+    if (typeof bgm !== "undefined" && bgm && typeof bgm.start === "function") {
+      bgm.start();
+    }
+
+    if (typeof renderQuestion === "function") {
+      renderQuestion();
+    }
+  } catch (err) {
+    console.error("Lỗi khi vào đấu trường:", err);
+    if (logEl) logEl.textContent = "Có lỗi script: " + err.message;
+  }
+}
+
+const btnStartArena = document.getElementById("start-battle-btn");
+if (btnStartArena) {
+  btnStartArena.onclick = safeEnterBattle;
+}
+
+const hpAText = document.getElementById("hp-a-text");
+const hpBText = document.getElementById("hp-b-text");
+const hpABar = document.getElementById("hp-a-bar");
+const hpBBar = document.getElementById("hp-b-bar");
+const dmgAEl = document.getElementById("dmg-a");
+const dmgBEl = document.getElementById("dmg-b");
+
+const timerText = document.getElementById("timer-text");
+const timerFill = document.getElementById("timer-fill");
+const qEl = document.getElementById("question-text");
+const ansBox = document.getElementById("answers-box");
+const logEl = document.getElementById("status-log");
+
+const winnerOverlay = document.getElementById("winner-overlay");
+const winnerTitle = document.getElementById("winner-title");
+const winnerSub = document.getElementById("winner-sub");
+const restartBtn = document.getElementById("restart-btn");
+
+const fighters = document.querySelectorAll(".fighter");
+const fighterA = document.querySelector(".player-a") || fighters[0];
+const fighterB = document.querySelector(".player-b") || fighters[1];
+const imgA = fighterA ? fighterA.querySelector(".char-img") : null;
+const imgB = fighterB ? fighterB.querySelector(".char-img") : null;
+const nameTagA = fighterA ? fighterA.querySelector(".name-tag") : null;
+const nameTagB = fighterB ? fighterB.querySelector(".name-tag") : null;
+
+function renderPickerButtons() {
+  if (!pickAList || !pickBList) return;
+  pickAList.innerHTML = "";
+  pickBList.innerHTML = "";
+
+  CHARACTERS.forEach((char) => {
+    const btnA = document.createElement("button");
+    btnA.type = "button";
+    btnA.className = "char-option" + (selectedA.id === char.id ? " active" : "");
+    btnA.innerHTML = `
+      ${char.img ? `<img src="${char.img}" alt="${char.shortName}">` : `<div style="width:54px;height:54px;border-radius:8px;background:#334155;display:grid;place-items:center;font-weight:bold;">${char.shortName[0]}</div>`}
+      <span class="char-option-name">${char.shortName}</span>
+    `;
+    btnA.onclick = () => {
+      selectedA = char;
+      renderPickerButtons();
+    };
+    pickAList.appendChild(btnA);
+
+    const btnB = document.createElement("button");
+    btnB.type = "button";
+    btnB.className = "char-option" + (selectedB.id === char.id ? " active" : "");
+    btnB.innerHTML = `
+      ${char.img ? `<img src="${char.img}" alt="${char.shortName}">` : `<div style="width:54px;height:54px;border-radius:8px;background:#334155;display:grid;place-items:center;font-weight:bold;">${char.shortName[0]}</div>`}
+      <span class="char-option-name">${char.shortName}</span>
+    `;
+    btnB.onclick = () => {
+      selectedB = char;
+      renderPickerButtons();
+    };
+    pickBList.appendChild(btnB);
+  });
+}
+
+function applySelectedCharacters() {
+  const elA = document.getElementById("char-a-img") || document.querySelector(".player-a .char-img");
+  const elB = document.getElementById("char-b-img") || document.querySelector(".player-b .char-img");
+  const tagA = document.querySelector(".player-a .name-tag");
+  const tagB = document.querySelector(".player-b .name-tag");
+
+  if (elA && selectedA) {
+    elA.onerror = () => {
+      elA.onerror = null;
+      elA.src = getCharVisualSrc(selectedA);
+    };
+    elA.src = selectedA.battleImg || getCharVisualSrc(selectedA);
+  }
+
+  if (elB && selectedB) {
+    elB.onerror = () => {
+      elB.onerror = null;
+      elB.src = getCharVisualSrc(selectedB);
+    };
+    elB.src = selectedB.battleImg || getCharVisualSrc(selectedB);
+  }
+
+  if (tagA && selectedA) tagA.textContent = selectedA.shortName.toUpperCase();
+  if (tagB && selectedB) tagB.textContent = selectedB.shortName.toUpperCase();
+
+  const labelA = document.getElementById("hp-a-text")?.parentElement;
+  const labelB = document.getElementById("hp-b-text")?.parentElement;
+  if (labelA && selectedA) {
+    labelA.innerHTML = `${selectedA.shortName} (A) — <span id="hp-a-text">${hpA}/${selectedA.maxHp}</span> HP`;
+  }
+  if (labelB && selectedB) {
+    labelB.innerHTML = `${selectedB.shortName} (B) — <span id="hp-b-text">${hpB}/${selectedB.maxHp}</span> HP`;
+  }
+}
+function openCharacterSelect() {
+  stopTimer();
+  isLocked = true;
+  if (winnerOverlay) winnerOverlay.classList.add("hidden");
+  renderPickerButtons();
+  if (selectScreen) selectScreen.classList.remove("hidden");
+}
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randInt(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function gcd(a, b) {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+
+function simplifyFrac(num, den) {
+  if (den < 0) {
+    num = -num;
+    den = -den;
+  }
+  const g = gcd(num, den);
+  return { n: num / g, d: den / g };
+}
+
+function formatFrac(f) {
+  if (f.d === 1) return `${f.n}`;
+  return `${f.n}/${f.d}`;
+}
+
+function fracKey(f) {
+  const s = simplifyFrac(f.n, f.d);
+  return `${s.n}/${s.d}`;
+}
+
+function generateGrade6Question() {
+  const mode = randInt(1, 4);
+
+  if (mode === 1) {
+    const d1 = randInt(2, 6);
+    const n1 = randInt(1, d1 * 2);
+    const d2 = randInt(2, 6);
+    const n2 = randInt(1, d2 * 2);
+    const isPlus = randInt(0, 1) === 0;
+
+    const f1 = simplifyFrac(n1, d1);
+    const f2 = simplifyFrac(n2, d2);
+
+    let ansFrac;
+    let eqText;
+    if (isPlus) {
+      ansFrac = simplifyFrac(f2.n * f1.d - f1.n * f2.d, f2.d * f1.d);
+      eqText = `Tìm x: x + ${formatFrac(f1)} = ${formatFrac(f2)}`;
+    } else {
+      ansFrac = simplifyFrac(f2.n * f1.d + f1.n * f2.d, f2.d * f1.d);
+      eqText = `Tìm x: x - ${formatFrac(f1)} = ${formatFrac(f2)}`;
+    }
+
+    const correctLabel = formatFrac(ansFrac);
+    const optionMap = new Map();
+    optionMap.set(fracKey(ansFrac), correctLabel);
+
+    const candidates = [
+      simplifyFrac(ansFrac.n + 1, ansFrac.d),
+      simplifyFrac(ansFrac.n - 1, ansFrac.d),
+      simplifyFrac(ansFrac.n, ansFrac.d + 1),
+      simplifyFrac(f1.n + f2.n, f1.d + f2.d),
+      simplifyFrac(ansFrac.n + 2, ansFrac.d)
+    ];
+
+    for (const c of candidates) {
+      if (optionMap.size >= 4) break;
+      const k = fracKey(c);
+      if (!optionMap.has(k)) optionMap.set(k, formatFrac(c));
+    }
+    while (optionMap.size < 4) {
+      const randF = simplifyFrac(randInt(-6, 12), randInt(2, 6));
+      const k = fracKey(randF);
+      if (!optionMap.has(k)) optionMap.set(k, formatFrac(randF));
+    }
+
+    const options = shuffle([...optionMap.values()]);
+    return {
+      text: eqText,
+      options,
+      correctIndex: options.indexOf(correctLabel)
+    };
+  }
+
+  const dA = randInt(2, 7);
+  const nA = randInt(1, dA + 3);
+  const dB = randInt(2, 7);
+  const nB = randInt(1, dB + 3);
+
+  const fA = simplifyFrac(nA, dA);
+  const fB = simplifyFrac(nB, dB);
+
+  let resFrac;
+  let opSymbol;
+
+  if (mode === 2) {
+    opSymbol = "+";
+    resFrac = simplifyFrac(fA.n * fB.d + fB.n * fA.d, fA.d * fB.d);
+  } else if (mode === 3) {
+    opSymbol = "-";
+    resFrac = simplifyFrac(fA.n * fB.d - fB.n * fA.d, fA.d * fB.d);
+  } else {
+    opSymbol = "×";
+    resFrac = simplifyFrac(fA.n * fB.n, fA.d * fB.d);
+  }
+
+  const correctLabel = formatFrac(resFrac);
+  const optionMap = new Map();
+  optionMap.set(fracKey(resFrac), correctLabel);
+
+  const distractors = [
+    simplifyFrac(fA.n + fB.n, fA.d + fB.d),
+    simplifyFrac(resFrac.n + 1, resFrac.d),
+    simplifyFrac(resFrac.n - 1, resFrac.d),
+    simplifyFrac(resFrac.n, Math.max(2, resFrac.d + 1)),
+    simplifyFrac(-resFrac.n, resFrac.d)
+  ];
+
+  for (const d of distractors) {
+    if (optionMap.size >= 4) break;
+    const k = fracKey(d);
+    if (!optionMap.has(k)) optionMap.set(k, formatFrac(d));
+  }
+  while (optionMap.size < 4) {
+    const fallback = simplifyFrac(randInt(-8, 15), randInt(2, 8));
+    const k = fracKey(fallback);
+    if (!optionMap.has(k)) optionMap.set(k, formatFrac(fallback));
+  }
+
+  const options = shuffle([...optionMap.values()]);
+  return {
+    text: `${formatFrac(fA)} ${opSymbol} ${formatFrac(fB)} = ?`,
+    options,
+    correctIndex: options.indexOf(correctLabel)
+  };
+}
+function stopTimer() {
+  if (timerId !== null) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+function setDisabled(state) {
+  ansBox.querySelectorAll("button").forEach((b) => {
+    b.disabled = state;
+  });
+}
+
+function showDamage(el, amount) {
+  if (!el) return;
+  el.textContent = `-${amount} HP`;
+  el.classList.remove("show");
+  void el.offsetWidth;
+  el.classList.add("show");
+}
+
+function updateHP() {
+  const maxHpA = (selectedA && selectedA.maxHp) || 100;
+  const maxHpB = (selectedB && selectedB.maxHp) || 100;
+
+  hpA = Math.max(0, Math.min(maxHpA, hpA));
+  hpB = Math.max(0, Math.min(maxHpB, hpB));
+
+  const curHpAText = document.getElementById("hp-a-text");
+  const curHpBText = document.getElementById("hp-b-text");
+  if (curHpAText) curHpAText.textContent = `${hpA}/${maxHpA}`;
+  if (curHpBText) curHpBText.textContent = `${hpB}/${maxHpB}`;
+
+  if (hpABar) hpABar.style.width = ((hpA / maxHpA) * 100).toFixed(1) + "%";
+  if (hpBBar) hpBBar.style.width = ((hpB / maxHpB) * 100).toFixed(1) + "%";
+}
+function onTimeout() {
+  if (isLocked) return;
+  isLocked = true;
+  setDisabled(true);
+
+  const dmg = selectedB.counterAtk || 20;
+  hpA -= dmg;
+  playAnim(fighterB, "attack-b", 260);
+  setTimeout(() => {
+    playAnim(fighterA, "hurt-shake", 400);
+    showDamage(dmgAEl, dmg);
+    updateHP();
+    if (!checkEnd()) {
+      turnCount++;
+      setTimeout(renderQuestion, 750);
+    }
+  }, 150);
+
+  const rightAns = currentQuestion.options[currentQuestion.correctIndex];
+  logEl.textContent = `Hết 5s! Đáp án là ${rightAns} — ${selectedB.shortName} phản công (-${dmg} HP)!`;
+}
+
+function onSelect(idx) {
+  if (isLocked || !currentQuestion) return;
+  stopTimer();
+  isLocked = true;
+  setDisabled(true);
+
+  if (idx === currentQuestion.correctIndex) {
+    currentCombo += 1;
+if (currentCombo > maxComboInMatch) {
+  maxComboInMatch = currentCombo;
+}
+
+const timeLeftText = timerText ? parseFloat(timerText.textContent) : 0;
+const remainSec = Number.isFinite(timeLeftText) ? Math.max(0, timeLeftText) : 0;
+const gainedScore = 100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5);
+currentScore += gainedScore;
+    const dmg = selectedA.atk || 25;
+    hpB -= dmg;
+    playAnim(fighterA, "attack-a", 260);
+    setTimeout(() => {
+      playAnim(fighterB, "hurt-shake", 400);
+      showDamage(dmgBEl, dmg);
+      updateHP();
+      if (!checkEnd()) {
+        turnCount++;
+        setTimeout(renderQuestion, 700);
+      }
+    }, 150);
+    logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${dmg} sát thương!`;
+  } else {
+    // Bên trong nhánh TRẢ LỜI SAI hoặc HẾT GIỜ (onTimeout):
+currentCombo = 0;
+    const dmg = selectedB.counterAtk || 20;
+    hpA -= dmg;
+    playAnim(fighterB, "attack-b", 260);
+    setTimeout(() => {
+      playAnim(fighterA, "hurt-shake", 400);
+      showDamage(dmgAEl, dmg);
+      updateHP();
+      if (!checkEnd()) {
+        turnCount++;
+        setTimeout(renderQuestion, 700);
+      }
+    }, 150);
+    const rightAns = currentQuestion.options[currentQuestion.correctIndex];
+    logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} phản đòn (-${dmg} HP)!`;
+  }
+}
+
+function startSelectedBattle() {
+  scurrentScore = 0;
+currentCombo = 0;
+maxComboInMatch = 0;
+scoreSavedThisMatch = false;
+  stopTimer();
+  hpA = selectedA.maxHp || 100;
+  hpB = selectedB.maxHp || 100;
+  turnCount = 0;
+  applySelectedCharacters();
+  updateHP();
+  if (winnerOverlay) winnerOverlay.classList.add("hidden");
+  if (selectScreen) selectScreen.classList.add("hidden");
+  if (logEl) {
+    logEl.textContent = `${selectedA.shortName} (ATK ${selectedA.atk}) vs ${selectedB.shortName} (ATK ${selectedB.atk}) — Bắt đầu!`;
+  }
+  renderQuestion();
+}
+function playAnim(el, cls, ms = 400) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms);
+}
+
+function showWinner(title, sub) {
+  if (winnerTitle) winnerTitle.textContent = title;
+  if (winnerSub) winnerSub.textContent = sub;
+  if (winnerOverlay) winnerOverlay.classList.remove("hidden");
+}
+
+function checkEnd() {
+  if (hpB <= 0) {
+    stopTimer();
+    if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
+      bgm.stop();
+    }
+    isLocked = true;
+    setDisabled(true);
+    if (logEl) logEl.textContent = `${selectedA.shortName} giành chiến thắng!`;
+    finishMatch(
+      true,
+      `${selectedA.shortName.toUpperCase()} CHIẾN THẮNG!`,
+      `${selectedB.shortName} đã cạn toàn bộ HP`
+    );
+    return true;
+  }
+
+  if (hpA <= 0) {
+    stopTimer();
+    if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
+      bgm.stop();
+    }
+    isLocked = true;
+    setDisabled(true);
+    if (logEl) logEl.textContent = `${selectedA.shortName} đã thất bại!`;
+    finishMatch(
+      false,
+      "BẠN ĐÃ THUA!",
+      `${selectedA.shortName} đã cạn toàn bộ HP — Quay lại chọn nhân vật mới`
+    );
+    return true;
+  }
+
+  return false;
+}
+function onTimeout() {
+  if (isLocked) return;
+  isLocked = true;
+  setDisabled(true);
+
+  const dmg = 20;
+  hpA -= dmg;
+  playAnim(fighterB, "attack-b", 260);
+  setTimeout(() => {
+    playAnim(fighterA, "hurt-shake", 400);
+    showDamage(dmgAEl, dmg);
+    updateHP();
+    if (!checkEnd()) {
+      turnCount++;
+      setTimeout(renderQuestion, 750);
+    }
+  }, 150);
+
+  const rightAns = currentQuestion.options[currentQuestion.correctIndex];
+  logEl.textContent = `Hết 5s! Đáp án là ${rightAns} — ${selectedB.shortName} phản công!`;
+}
+
+function startTimer() {
+  stopTimer();
+  startTime = performance.now();
+  timerFill.style.width = "100%";
+  timerFill.classList.remove("danger");
+  timerText.textContent = "5.0s";
+
+  timerId = setInterval(() => {
+    if (isLocked) return;
+    const elapsed = performance.now() - startTime;
+    const remain = Math.max(0, QUESTION_TIME_MS - elapsed);
+    const pct = (remain / QUESTION_TIME_MS) * 100;
+
+    timerFill.style.width = pct.toFixed(1) + "%";
+    timerText.textContent = (remain / 1000).toFixed(1) + "s";
+
+    if (remain <= 1500) {
+      timerFill.classList.add("danger");
+    }
+    if (remain <= 0) {
+      stopTimer();
+      onTimeout();
+    }
+  }, 50);
+}
+
+
+function renderQuestion() {
+  isLocked = false;
+  isPaused = false;
+  currentQuestion = generateGrade6Question();
+  qEl.textContent = `Câu ${turnCount + 1}: ${currentQuestion.text}`;
+  ansBox.innerHTML = "";
+
+  currentQuestion.options.forEach((opt, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ans-btn";
+    btn.textContent = opt;
+    btn.onclick = () => onSelect(idx);
+    ansBox.appendChild(btn);
+  });
+
+  startTimer(QUESTION_TIME_MS);
+}
+function resetGame() {
+  stopTimer();
+  isPaused = false;
+  isLocked = false;
+  turnCount = 0;
+
+  const maxHpA = (selectedA && selectedA.maxHp) || 100;
+  const maxHpB = (selectedB && selectedB.maxHp) || 100;
+  hpA = maxHpA;
+  hpB = maxHpB;
+
+  if (fighterA) fighterA.classList.remove("attack-a", "hurt-shake");
+  if (fighterB) fighterB.classList.remove("attack-b", "hurt-shake");
+
+  applySelectedCharacters();
+  updateHP();
+
+  if (winnerOverlay) winnerOverlay.classList.add("hidden");
+  if (selectScreen) selectScreen.classList.add("hidden");
+  if (logEl) {
+    logEl.textContent = `Trận mới: ${selectedA.shortName} (${maxHpA} HP) vs ${selectedB.shortName} (${maxHpB} HP)!`;
+  }
+
+  bgm.start();
+  renderQuestion();
+}
+renderPickerButtons();
+const CHAR_THEME = {
+  nobita:   { color: "#38bdf8", accent: "#facc15", badge: "👓" },
+  doraemon: { color: "#0ea5e9", accent: "#ef4444", badge: "🔔" },
+  meliodas: { color: "#eab308", accent: "#1e293b", badge: "⚔️" },
+  aizen:    { color: "#a855f7", accent: "#f8fafc", badge: "✨" },
+  luffy:    { color: "#ef4444", accent: "#facc15", badge: "👒" },
+  goku:     { color: "#f97316", accent: "#1d4ed8", badge: "🔥" },
+  beerus:   { color: "#9333ea", accent: "#f59e0b", badge: "⚡" },
+  saitama:  { color: "#facc15", accent: "#dc2626", badge: "👊" }
+};
+
+function getCharacterModelDataUrl(char) {
+  const theme = CHAR_THEME[char.id] || { color: "#38bdf8", accent: "#ffd166", badge: "★" };
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+      <defs>
+        <radialGradient id="glow" cx="50%" cy="45%" r="50%">
+          <stop offset="0%" stop-color="${theme.color}" stop-opacity="0.55"/>
+          <stop offset="100%" stop-color="${theme.color}" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="120" cy="140" rx="95" ry="115" fill="url(#glow)"/>
+      <!-- Thân / Áo đấu sĩ -->
+      <path d="M68 155 Q120 135 172 155 L186 245 L54 245 Z" fill="${theme.color}" stroke="#0f172a" stroke-width="4"/>
+      <path d="M98 150 L120 195 L142 150" fill="none" stroke="${theme.accent}" stroke-width="5"/>
+      <!-- Đầu -->
+      <circle cx="120" cy="95" r="46" fill="#fde68a" stroke="#0f172a" stroke-width="4"/>
+      <!-- Mái tóc / Mũ đặc trưng -->
+      <path d="M72 86 Q120 28 168 86 Q152 54 120 56 Q88 54 72 86 Z" fill="${theme.accent}" stroke="#0f172a" stroke-width="3.5"/>
+      <!-- Mắt & biểu cảm -->
+      <circle cx="103" cy="98" r="5" fill="#0f172a"/>
+      <circle cx="137" cy="98" r="5" fill="#0f172a"/>
+      <path d="M106 116 Q120 126 134 116" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+      <!-- Biểu tượng đặc trưng -->
+      <text x="120" y="226" text-anchor="middle" font-size="28">${theme.badge}</text>
+      <text x="120" y="268" text-anchor="middle" font-size="18" font-weight="900" fill="#ffffff" stroke="#0f172a" stroke-width="1">${char.shortName.toUpperCase()}</text>
+    </svg>
+  `.trim();
+  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+}
+
+function getCharVisualSrc(char) {
+  return char.img && char.img.trim() !== "" ? char.img.trim() : getCharacterModelDataUrl(char);
+}
+function togglePause() {
+  if (typeof isLocked !== "undefined" && isLocked) return;
+
+  const btn = document.getElementById("pause-btn");
+
+  if (!isPaused) {
+    isPaused = true;
+    if (typeof stopTimer === "function") stopTimer();
+    if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
+      bgm.stop();
+    }
+    if (typeof setDisabled === "function") setDisabled(true);
+
+    if (btn) {
+      btn.textContent = "▶ Tiếp tục";
+      btn.classList.add("paused");
+    }
+    if (logEl) logEl.textContent = "Đang tạm dừng trận đấu...";
+  } else {
+    isPaused = false;
+    if (typeof setDisabled === "function") setDisabled(false);
+    if (typeof bgm !== "undefined" && bgm && typeof bgm.start === "function") {
+      bgm.start();
+    }
+    if (logEl) logEl.textContent = "Tiếp tục chiến đấu!";
+    if (typeof startTimer === "function") {
+      startTimer(typeof pausedRemainingMs === "number" && pausedRemainingMs > 0 ? pausedRemainingMs : QUESTION_TIME_MS);
+    }
+
+    const activeBtn = document.getElementById("pause-btn");
+    if (activeBtn) {
+      activeBtn.textContent = "⏸ Pause";
+      activeBtn.classList.remove("paused");
+    }
+  }
+}
+
+window.togglePause = togglePause;
+const LEADERBOARD_KEY = "math_arena_1v1_leaderboard_v1";
+
+function loadLeaderboard() {
+  try {
+    const raw = localStorage.getItem(LEADERBOARD_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveScoreToLeaderboard(playerName, charName, score, maxCombo, won) {
+  const list = loadLeaderboard();
+  list.push({
+    name: (playerName || charName || "Người chơi").trim().slice(0, 16),
+    fighter: charName,
+    score: Math.max(0, Math.round(score)),
+    maxCombo: maxCombo || 0,
+    result: won ? "Thắng" : "Thua",
+    date: new Date().toLocaleDateString("vi-VN")
+  });
+
+  list.sort((a, b) => b.score - a.score || b.maxCombo - a.maxCombo);
+  const top10 = list.slice(0, 10);
+  localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(top10));
+  return top10;
+}
+
+function renderLeaderboardHtml() {
+  const list = loadLeaderboard();
+  if (!list.length) {
+    return `<div class="lb-empty">Chưa có kỷ lục nào. Đấu một trận để ghi tên lên bảng xếp hạng!</div>`;
+  }
+
+  return `
+    <table class="lb-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Người chơi</th>
+          <th>Đấu sĩ</th>
+          <th>Điểm</th>
+          <th>Combo</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list
+          .map(
+            (item, i) => `
+          <tr>
+            <td>${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</td>
+            <td>${item.name}</td>
+            <td>${item.fighter}</td>
+            <td><strong>${item.score}</strong></td>
+            <td>x${item.maxCombo}</td>
+          </tr>
+        `
+          )
+          .join("")}
+      </tbody>
+    </table>
+  `;
+}
+const SUPABASE_URL = "https://ugcpvgdetoxofxapwzcm.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_yde2bmmODe3dT_AAUTdpUQ_SzG1CK98";
+const LEADERBOARD_TABLE = "leaderboard";
+
+function isSupabaseConfigured() {
+  return (
+    SUPABASE_URL.startsWith("https://") &&
+    !SUPABASE_URL.includes("YOUR_PROJECT_ID") &&
+    SUPABASE_ANON_KEY &&
+    !SUPABASE_ANON_KEY.includes("YOUR_SUPABASE_ANON_KEY")
+  );
+}
+
+async function submitScoreOnline({ playerName, fighterName, score, maxCombo, won }) {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, reason: "config" };
+  }
+
+  const cleanName = (playerName || fighterName || "Người chơi").trim().slice(0, 18);
+  const playerKey = cleanName.toLowerCase();
+  const safeScore = Math.max(0, Math.round(score || 0));
+  const safeCombo = Math.max(0, Math.round(maxCombo || 0));
+
+  // 1. Kiểm tra xem tên này đã có trên BXH chưa
+  const checkUrl =
+    `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}` +
+    `?select=id,score,max_combo` +
+    `&player_key=eq.${encodeURIComponent(playerKey)}` +
+    `&limit=1`;
+
+  const checkRes = await fetch(checkUrl, {
+    headers: { apikey: SUPABASE_ANON_KEY }
+  });
+
+  if (!checkRes.ok) {
+    return { ok: false, reason: "read_error" };
+  }
+
+  const existing = await checkRes.json();
+  const prev = Array.isArray(existing) && existing.length ? existing[0] : null;
+
+  // 2. Nếu đã có và điểm mới không cao hơn kỷ lục cũ thì không ghi đè
+  if (prev && (safeScore < prev.score || (safeScore === prev.score && safeCombo <= prev.max_combo))) {
+    return { ok: true, beaten: false, bestScore: prev.score };
+  }
+
+  const payload = {
+    player_name: cleanName,
+    player_key: playerKey,
+    fighter: fighterName || "Unknown",
+    score: safeScore,
+    max_combo: safeCombo,
+    result: won ? "Thắng" : "Thua"
+  };
+
+  // 3. Nếu đã có kỷ lục cũ thì PATCH cập nhật; chưa có thì POST mới
+  const targetUrl = prev
+    ? `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?id=eq.${prev.id}`
+    : `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}`;
+
+  const saveRes = await fetch(targetUrl, {
+    method: prev ? "PATCH" : "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_ANON_KEY,
+      Prefer: "return=minimal"
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!saveRes.ok) {
+    return { ok: false, reason: "write_error" };
+  }
+
+  return { ok: true, beaten: true, bestScore: safeScore };
+}
+async function fetchOnlineLeaderboard(limit = 10) {
+  if (!isSupabaseConfigured()) {
+    return [];
+  }
+
+  const url =
+    `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}` +
+    `?select=id,player_name,fighter,score,max_combo,result,created_at` +
+    `&order=score.desc,max_combo.desc,created_at.desc` +
+    `&limit=${limit}`;
+
+const res = await fetch(url, {
+  headers: {
+    apikey: SUPABASE_ANON_KEY
+  }
+});
+
+  if (!res.ok) return [];
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+}
+async function renderOnlineLeaderboard(containerEl) {
+  if (!containerEl) return;
+  containerEl.innerHTML = `<div class="lb-loading">Đang tải bảng xếp hạng...</div>`;
+
+  const rows = await fetchOnlineLeaderboard(10);
+  if (!rows.length) {
+    containerEl.innerHTML = `<div class="lb-empty">Chưa có điểm nào trên bảng xếp hạng.</div>`;
+    return;
+  }
+
+  containerEl.innerHTML = `
+    <table class="lb-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Người chơi</th>
+          <th>Đấu sĩ</th>
+          <th>Điểm</th>
+          <th>Combo</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows
+          .map(
+            (r, idx) => `
+          <tr>
+            <td>${idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx + 1}</td>
+            <td>${escapeHtml(r.player_name)}</td>
+            <td>${escapeHtml(r.fighter)}</td>
+            <td><strong>${r.score}</strong></td>
+            <td>x${r.max_combo}</td>
+          </tr>
+        `
+          )
+          .join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function escapeHtml(str = "") {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+let currentScore = 0;
+let currentCombo = 0;
+let maxComboInMatch = 0;
+let scoreSavedThisMatch = false;
+let lastMatchWon = false;
+// Đặt ở nhánh TRẢ LỜI ĐÚNG:
+
+function finishMatch(won, titleText, subText) {
+  lastMatchWon = Boolean(won);
+  const scoreEl = document.getElementById("final-score");
+  const comboEl = document.getElementById("final-combo");
+  const statusEl = document.getElementById("score-status");
+  const saveBtn = document.getElementById("submit-score-btn");
+
+  if (scoreEl) scoreEl.textContent = String(currentScore);
+  if (comboEl) comboEl.textContent = `x${maxComboInMatch}`;
+  if (statusEl) statusEl.textContent = "";
+  if (saveBtn) saveBtn.disabled = false;
+
+  if (typeof showWinner === "function") {
+    showWinner(titleText, subText);
+  }
+  refreshWinnerLeaderboard();
+}
+
+async function refreshWinnerLeaderboard() {
+  const box = document.getElementById("winner-leaderboard-box");
+  if (typeof renderOnlineLeaderboard === "function") {
+    await renderOnlineLeaderboard(box);
+  }
+}
+
+async function handleSaveScore() {
+  const inputEl = document.getElementById("player-name-input");
+  const statusEl = document.getElementById("score-status");
+  const saveBtn = document.getElementById("submit-score-btn");
+
+  if (scoreSavedThisMatch) {
+    if (statusEl) statusEl.textContent = "Trận này đã lưu điểm rồi!";
+    return;
+  }
+
+  const playerName = ((inputEl && inputEl.value) || (selectedA && selectedA.shortName) || "Người chơi").trim();
+  if (saveBtn) saveBtn.disabled = true;
+  if (statusEl) statusEl.textContent = "Đang gửi điểm lên bảng xếp hạng...";
+
+const res = await submitScoreOnline({
+    playerName,
+    fighterName: (selectedA && selectedA.shortName) || "Unknown",
+    score: currentScore,
+    maxCombo: maxComboInMatch,
+    won: lastMatchWon
+  });
+
+  if (res.ok) {
+    scoreSavedThisMatch = true;
+    if (statusEl) {
+      statusEl.textContent = res.beaten
+        ? `Đã cập nhật kỷ lục ${res.bestScore} điểm cho "${playerName}"!`
+        : `Chưa vượt kỷ lục cũ (${res.bestScore} điểm) của "${playerName}".`;
+    }
+    await refreshWinnerLeaderboard();
+  } else {
+    if (saveBtn) saveBtn.disabled = false;
+    if (statusEl) statusEl.textContent = "Chưa lưu được — kiểm tra lại SUPABASE_URL, ANON_KEY hoặc quyền Supabase.";
+  }
+}
+
+window.handleSaveScore = handleSaveScore;
+window.refreshWinnerLeaderboard = refreshWinnerLeaderboard;

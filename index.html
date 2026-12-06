@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Arena - Sage Naruto vs Hollow Ichigo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="arena">
+    <!-- MÀN HÌNH CHỌN NHÂN VẬT -->
+<div id="char-select-screen" class="select-overlay">
+  <div class="select-card">
+    <h2 class="select-title">CHỌN NHÂN VẬT ĐẤU</h2>
+    <p class="select-sub">Chọn đấu sĩ của bạn (Phe A) và đối thủ (Phe B)</p>
+
+    <div class="select-columns">
+      <div class="select-group">
+        <div class="group-heading">Phe của bạn (A)</div>
+        <div id="pick-a-list" class="char-grid"></div>
+      </div>
+
+      <div class="select-group">
+        <div class="group-heading">Đối thủ (B)</div>
+        <div id="pick-b-list" class="char-grid"></div>
+      </div>
+    </div>
+
+    <div class="select-actions">
+      <button id="start-battle-btn" class="start-btn">Vào đấu trường</button>
+    </div>
+  </div>
+</div>
+    <!-- THANH MÁU 2 ĐẤU SĨ -->
+<!-- CẬP NHẬT LẠI KHỐI HUD ĐỂ CÓ CHỖ HIỆN -HP -->
+<div class="hud">
+  <div class="center-hud">
+  <div class="vs-badge">VS</div>
+  <div class="hud-btns">
+    <button id="pause-btn" type="button" class="mini-restart" onclick="togglePause()">⏸ Pause</button>
+    <button type="button" class="mini-restart" onclick="openCharacterSelect()">Đổi nhân vật</button>
+    <button type="button" class="mini-restart" onclick="resetGame()">↻ Restart</button>
+  </div>
+</div>
+  <div class="hp-box">
+    <div class="hp-label">Naruto (A) — <span id="hp-a-text">100</span> HP</div>
+    <div class="hp-bar">
+      <div id="hp-a-bar" class="hp-fill fill-a" style="width: 100%;"></div>
+    </div>
+    <span id="dmg-a" class="dmg-popup dmg-left"></span>
+  </div>
+
+  <div class="vs-badge">VS</div>
+
+  <div class="hp-box hp-right">
+    <div class="hp-label">Ichigo (B) — <span id="hp-b-text">100</span> HP</div>
+    <div class="hp-bar">
+      <div id="hp-b-bar" class="hp-fill fill-b" style="width: 100%;"></div>
+    </div>
+    <span id="dmg-b" class="dmg-popup dmg-right"></span>
+  </div>
+</div>
+<div class="fighters-stage">
+  <div class="fighter player-a">
+    <img id="char-a-img" class="char-img" src="" alt="Fighter A" />
+    <div class="name-tag">NOBITA</div>
+  </div>
+
+  <div class="fighter player-b">
+    <img id="char-b-img" class="char-img" src="" alt="Fighter B" />
+    <div class="name-tag">DORAEMON</div>
+  </div>
+</div>
+<!-- KHUNG THÔNG BÁO CHIẾN THẮNG GIỮA ĐẤU TRƯỜNG -->
+<div id="winner-overlay" class="winner-overlay hidden">
+  <div class="winner-box">
+    <div id="winner-title" class="winner-title">KẾT THÚC TRẬN ĐẤU!</div>
+    <div id="winner-sub" class="winner-sub">Đã phân thắng bại</div>
+
+    <div id="match-stats" class="match-stats">
+      Điểm: <strong id="final-score">0</strong> · Combo cao nhất: <strong id="final-combo">x0</strong>
+    </div>
+
+    <div class="score-submit-row">
+      <input
+        id="player-name-input"
+        type="text"
+        maxlength="18"
+        placeholder="Nhập tên của bạn để lưu BXH..."
+      />
+      <button id="submit-score-btn" type="button" class="mini-restart" onclick="handleSaveScore()">
+        Lưu điểm
+      </button>
+    </div>
+    <div id="score-status" class="score-status"></div>
+
+    <div class="lb-panel">
+      <div class="lb-header">
+        <span>🏆 BẢNG XẾP HẠNG ONLINE</span>
+        <button type="button" class="lb-refresh-btn" onclick="refreshWinnerLeaderboard()">↻ Tải lại</button>
+      </div>
+      <div id="winner-leaderboard-box" class="lb-body"></div>
+    </div>
+
+    <div class="winner-actions">
+      <button id="reselect-btn" type="button" class="restart-btn" onclick="openCharacterSelect()">Chọn nhân vật lại</button>
+      <button id="restart-btn" type="button" class="mini-restart" onclick="resetGame()">Đấu lại cặp này</button>
+    </div>
+  </div>
+</div>
+<!-- KHUNG CÂU HỎI & NÚT TEST NHANH -->
+<div class="quiz-panel">
+  <div class="timer-wrap">
+    <div class="timer-meta">
+      <span>Thời gian</span>
+      <span id="timer-text">5.0s</span>
+    </div>
+    <div class="timer-bar">
+      <div id="timer-fill" class="timer-fill" style="width: 100%;"></div>
+    </div>
+  </div>
+  <div id="question-text" class="question-text">Đang tải câu hỏi...</div>
+  <div id="answers-box" class="answers-box"></div>
+  <div id="status-log" class="status-log">Chọn đáp án để ra đòn!</div>
+</div>
+    <div class="sun"></div>
+    <div class="pillars">
+      <div class="pillar"></div>
+      <div class="pillar"></div>
+      <div class="pillar"></div>
+      <div class="pillar"></div>
+    </div>
+    <div class="battle-zone">
+      <script src="script.js"></script>
+</body>
+</html>
