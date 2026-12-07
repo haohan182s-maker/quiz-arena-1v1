@@ -530,7 +530,6 @@ function showDamage(el, amount) {
   void el.offsetWidth;
   el.classList.add("show");
 }
-
 function updateHP() {
   const maxHpA = (selectedA && selectedA.maxHp) || 100;
   const maxHpB = (selectedB && selectedB.maxHp) || 100;
@@ -546,6 +545,7 @@ function updateHP() {
   if (hpABar) hpABar.style.width = ((hpA / maxHpA) * 100).toFixed(1) + "%";
   if (hpBBar) hpBBar.style.width = ((hpB / maxHpB) * 100).toFixed(1) + "%";
 }
+
 function onTimeout() {
   if (isLocked) return;
   isLocked = true;
@@ -622,8 +622,11 @@ function onSelect(idx) {
     const critTag = result.isCrit ? " [CHÍ MẠNG!]" : "";
     const healTag = result.healed > 0 ? ` (+${result.healed} HP)` : "";
     logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${result.dmg} sát thương${critTag}${healTag}!`;
-    const testFxUrl = getFighterEffectImg(selectedA, "hit") || window.EFFECT_ASSETS?.hit;
-playFxOnSlot("target", testFxUrl, 1200);
+
+    if (typeof getFighterEffectImg === "function" && typeof playFxOnSlot === "function") {
+      const testFxUrl = getFighterEffectImg(selectedA, "hit") || window.EFFECT_ASSETS?.hit;
+      playFxOnSlot("target", testFxUrl, 1200);
+    }
   } else {
     currentCombo = 0;
     const dmg = selectedB.counterAtk || 20;
@@ -642,11 +645,12 @@ playFxOnSlot("target", testFxUrl, 1200);
     logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} phản đòn (-${dmg} HP)!`;
   }
 }
+
 function startSelectedBattle() {
-  scurrentScore = 0;
-currentCombo = 0;
-maxComboInMatch = 0;
-scoreSavedThisMatch = false;
+  currentScore = 0;
+  currentCombo = 0;
+  maxComboInMatch = 0;
+  scoreSavedThisMatch = false;
   stopTimer();
   hpA = selectedA.maxHp || 100;
   hpB = selectedB.maxHp || 100;
