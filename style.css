@@ -1355,6 +1355,24 @@ body {
   opacity: 1;
   transform: translate(-50%, -50%) scale(1.05);
 }
+    .fx-layer {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: min(170px, 38vw);
+  max-height: 170px;
+  object-fit: contain;
+  transform: translate(-50%, -50%) scale(0.65);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+  transition: opacity 0.12s ease, transform 0.25s ease;
+}
+
+.fx-layer.is-show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.08);
+}
     font-size: 12px;
     line-height: 1.25;
   }
