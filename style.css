@@ -237,25 +237,41 @@ body {
 .fx-layer {
   position: absolute;
   left: 50%;
-  top: 44%;
-  width: min(170px, 38vw);
-  max-height: 170px;
+  top: 42%;
+  width: min(105px, 22vw);
+  height: min(105px, 22vw);
+  max-width: 110px;
+  max-height: 110px;
   object-fit: contain;
-  transform: translate(-50%, -50%) scale(0.65);
+  transform: translate(-50%, -50%) scale(0.55);
   opacity: 0;
   pointer-events: none;
   z-index: 35;
-  transition: opacity 0.12s ease, transform 0.25s ease;
+  transition: opacity 0.12s ease, transform 0.22s ease;
 }
 
 .fx-layer--self {
-  left: 28%;
-  top: 52%;
+  left: 26%;
+  top: 50%;
+  width: min(85px, 18vw);
+  height: min(85px, 18vw);
 }
 
 .fx-layer.is-show {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1.08);
+  opacity: 0.95;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+@media (max-width: 600px) {
+  .fx-layer {
+    width: min(76px, 20vw);
+    height: min(76px, 20vw);
+  }
+
+  .fx-layer--self {
+    width: min(64px, 16vw);
+    height: min(64px, 16vw);
+  }
 }
 
 /* KHUNG CÂU HỎI */
