@@ -1313,24 +1313,28 @@ function getFighterEffectImg(fighter, type = "hit") {
   return eff.effectImg || eff.hitImg || shared.hit || "";
 }
 
-function playFxOnSlot(slotKey, imgUrl, durationMs = 600) {
+function playFxOnSlot(slotKey, imgUrl, durationMs = 550, side = "a") {
   if (!imgUrl) return;
   const { targetEl, selfEl } = ensureFxElements();
   const el = slotKey === "self" ? selfEl : targetEl;
   if (!el) return;
 
   clearTimeout(FX_TIMERS[slotKey]);
-  el.classList.remove("is-show");
+  el.classList.remove("is-show", "fx-fly-a", "fx-fly-b");
   void el.offsetWidth;
   el.src = imgUrl;
+
+  if (slotKey === "target") {
+    el.classList.add(side === "b" ? "fx-fly-b" : "fx-fly-a");
+  }
   el.classList.add("is-show");
 
   FX_TIMERS[slotKey] = setTimeout(() => {
-    el.classList.remove("is-show");
+    el.classList.remove("is-show", "fx-fly-a", "fx-fly-b");
   }, durationMs);
 }
 
-function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, baseScore = 10 }) {
+function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, baseScore = 10, side = "a" }) {
   const atkEff = attacker?.effect || {};
   const defEff = defender?.effect || {};
 
@@ -1351,16 +1355,15 @@ function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, b
   const gainedScore = Math.max(1, Math.round(baseScore * (Number.isFinite(scoreMult) ? scoreMult : 1)));
 
   const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
-  playFxOnSlot("target", attackImg, isCrit ? 750 : 550);
+  playFxOnSlot("target", attackImg, isCrit ? 650 : 500, side);
 
   if (healed > 0) {
     const healImg = getFighterEffectImg(attacker, "heal");
-    playFxOnSlot("self", healImg, 650);
+    playFxOnSlot("self", healImg, 600, side);
   }
 
   return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
 }
-
 window.ensureFxElements = ensureFxElements;
 window.getFighterEffectImg = getFighterEffectImg;
 window.playFxOnSlot = playFxOnSlot;
