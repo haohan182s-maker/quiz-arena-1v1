@@ -65,6 +65,8 @@ window.CHARACTERS = [
     id: "aizen",
     name: "Aizen",
     shortName: "Aizen",
+    img: "https://i.pinimg.com/736x/4e/87/eb/4e87eba4870e98df1286b8701c7ef6ed.jpg", // Dán link ảnh Aizen
+    battleImg: "https://i.postimg.cc/zv84G6dt/31994ca322af8bba75d3e703e8d95fc9.png",
     maxHp: 95,
     atk: 28,
     counterAtk: 20,
