@@ -622,7 +622,7 @@ function onSelect(idx) {
     const critTag = result.isCrit ? " [CHÍ MẠNG!]" : "";
     const healTag = result.healed > 0 ? ` (+${result.healed} HP)` : "";
     logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${result.dmg} sát thương${critTag}${healTag}!`;
-
+playFxOnSlot("target", getFighterEffectImg(selectedA, "hit") || window.EFFECT_ASSETS?.hit, 1500);
     if (typeof getFighterEffectImg === "function" && typeof playFxOnSlot === "function") {
       const testFxUrl = getFighterEffectImg(selectedA, "hit") || window.EFFECT_ASSETS?.hit;
       playFxOnSlot("target", testFxUrl, 1200);
