@@ -1,3 +1,213 @@
+const sfx = (() => {
+  let ctx = null;
+  let muted = false;
+
+  function ensureCtx() {
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) ctx = new AudioCtx();
+    }
+    if (ctx && ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  function envTone({
+    freq = 440,
+    endFreq = null,
+    duration = 0.16,
+    type = "triangle",
+    gainPeak = 0.14,
+    delay = 0
+  }) {
+    const c = ensureCtx();
+    if (!c || muted) return;
+
+    const start = c.currentTime + delay;
+    const stop = start + duration;
+
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    if (endFreq && endFreq > 0) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, stop);
+    }
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(gainPeak, start + Math.min(0.015, duration * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, stop);
+
+    osc.connect(gain);
+    gain.connect(c.destination);
+
+    osc.start(start);
+    osc.stop(stop + 0.02);
+  }
+
+  function noiseBurst({ duration = 0.12, gainPeak = 0.09, filterFreq = 1400, delay = 0 }) {
+    const c = ensureCtx();
+    if (!c || muted) return;
+
+    const sampleCount = Math.max(1, Math.floor(c.sampleRate * duration));
+    const buffer = c.createBuffer(1, sampleCount, c.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+    }
+
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = c.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(filterFreq, c.currentTime + delay);
+    filter.Q.value = 1.4;
+
+    const gain = c.createGain();
+    const start = c.currentTime + delay;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(gainPeak, start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(c.destination);
+
+    src.start(start);
+    src.stop(start + duration + 0.02);
+  }
+
+  // Tiếng chưởng / đòn đánh trúng
+  function hit(charId = "") {
+    const pitchMap = {
+      nobita: 1.08,
+      doraemon: 1.15,
+      meliodas: 0.92,
+      aizen: 1.22,
+      luffy: 0.88,
+      goku: 1.0,
+      beerus: 0.82,
+      saitama: 0.72
+    };
+    const p = pitchMap[charId] || 1;
+
+    noiseBurst({ duration: 0.11, gainPeak: 0.1, filterFreq: 1600 * p });
+    envTone({
+      freq: 260 * p,
+      endFreq: 72 * p,
+      duration: 0.16,
+      type: "sawtooth",
+      gainPeak: 0.13
+    });
+  }
+
+  // Tiếng chí mạng (nổ mạnh + âm cao dồn dập)
+  function crit(charId = "") {
+    const p = charId === "saitama" || charId === "beerus" ? 0.85 : 1.05;
+    noiseBurst({ duration: 0.18, gainPeak: 0.14, filterFreq: 2200 * p });
+    envTone({
+      freq: 190 * p,
+      endFreq: 48 * p,
+      duration: 0.24,
+      type: "sawtooth",
+      gainPeak: 0.16
+    });
+    envTone({
+      freq: 520 * p,
+      endFreq: 980 * p,
+      duration: 0.14,
+      type: "square",
+      gainPeak: 0.09,
+      delay: 0.04
+    });
+    envTone({
+      freq: 784,
+      endFreq: 1046.5,
+      duration: 0.16,
+      type: "triangle",
+      gainPeak: 0.11,
+      delay: 0.09
+    });
+  }
+
+  // Tiếng hồi máu (chuỗi nốt sáng, êm)
+  function heal() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      envTone({
+        freq: n,
+        endFreq: n * 1.02,
+        duration: 0.12,
+        type: "sine",
+        gainPeak: 0.1,
+        delay: idx * 0.055
+      });
+    });
+  }
+
+  // Tiếng bị phản đòn / trả lời sai / hết giờ
+  function hurt() {
+    envTone({
+      freq: 210,
+      endFreq: 68,
+      duration: 0.2,
+      type: "sawtooth",
+      gainPeak: 0.13
+    });
+    envTone({
+      freq: 145,
+      endFreq: 55,
+      duration: 0.18,
+      type: "triangle",
+      gainPeak: 0.11,
+      delay: 0.06
+    });
+  }
+
+  // Tiếng kết thúc trận (thắng / thua)
+  function end(won = true) {
+    if (won) {
+      const fanfare = [523.25, 659.25, 783.99, 1046.5];
+      fanfare.forEach((n, i) => {
+        envTone({
+          freq: n,
+          endFreq: n,
+          duration: i === fanfare.length - 1 ? 0.32 : 0.13,
+          type: "triangle",
+          gainPeak: 0.13,
+          delay: i * 0.1
+        });
+      });
+    } else {
+      const down = [392.0, 349.23, 311.13, 261.63];
+      down.forEach((n, i) => {
+        envTone({
+          freq: n,
+          endFreq: n * 0.94,
+          duration: 0.18,
+          type: "sawtooth",
+          gainPeak: 0.1,
+          delay: i * 0.13
+        });
+      });
+    }
+  }
+
+  function setMuted(v) {
+    muted = Boolean(v);
+  }
+
+  function isMuted() {
+    return muted;
+  }
+
+  return { hit, crit, heal, hurt, end, setMuted, isMuted };
+})();
+
+window.sfx = sfx;
 const FIGHTERS = Array.isArray(window.CHARACTERS) && window.CHARACTERS.length
   ? window.CHARACTERS
   : [];
