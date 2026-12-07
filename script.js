@@ -1163,6 +1163,7 @@ const FX_TIMERS = { target: null, self: null };
 
 function ensureFxElements() {
   const host =
+    document.querySelector(".fighters-stage") ||
     document.querySelector(".battle-zone") ||
     document.querySelector(".arena") ||
     document.body;
@@ -1253,15 +1254,10 @@ function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, b
   return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
 }
 
-// Gắn global để gọi ở mọi nơi và test trực tiếp trên Console
 window.ensureFxElements = ensureFxElements;
 window.getFighterEffectImg = getFighterEffectImg;
 window.playFxOnSlot = playFxOnSlot;
 window.triggerAttackEffects = triggerAttackEffects;
-  if (healed > 0) {
-    const healImg = getFighterEffectImg(attacker, "heal");
-    playFxOnSlot("self", healImg, 600);
-  }
 
   return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
 }
