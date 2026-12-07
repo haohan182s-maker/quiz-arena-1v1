@@ -773,7 +773,9 @@ function onTimeout() {
       setTimeout(renderQuestion, 750);
     }
   }, 150);
-
+if (typeof sfx !== "undefined" && sfx) {
+  sfx.hurt();
+}
   const rightAns = currentQuestion.options[currentQuestion.correctIndex];
   logEl.textContent = `Hết 5s! Đáp án là ${rightAns} — ${selectedB.shortName} phản công (-${dmg} HP)!`;
 }
@@ -795,6 +797,16 @@ function onSelect(idx) {
     const rawScore = 100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5);
 
     const result = typeof triggerAttackEffects === "function"
+      if (typeof sfx !== "undefined" && sfx) {
+  if (result.isCrit) {
+    sfx.crit(selectedA?.id);
+  } else {
+    sfx.hit(selectedA?.id);
+  }
+  if (result.healed > 0) {
+    setTimeout(() => sfx.heal(), 160);
+  }
+}
   ? triggerAttackEffects({
       attacker: selectedA,
       defender: selectedB,
@@ -852,6 +864,9 @@ playFxOnSlot("target", getFighterEffectImg(selectedA, "hit") || window.EFFECT_AS
         setTimeout(renderQuestion, 700);
       }
     }, 150);
+    if (typeof sfx !== "undefined" && sfx) {
+  sfx.hurt();
+}
     const rightAns = currentQuestion.options[currentQuestion.correctIndex];
     logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} phản đòn (-${dmg} HP)!`;
   }
