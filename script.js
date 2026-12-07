@@ -1,3 +1,10 @@
+const FIGHTERS = Array.isArray(window.CHARACTERS) && window.CHARACTERS.length
+  ? window.CHARACTERS
+  : [];
+
+function getFighterById(id) {
+  return FIGHTERS.find((f) => f.id === id) || FIGHTERS[0] || null;
+}
 const bgm = (() => {
   let ctx = null;
   let intervalId = null;
@@ -78,164 +85,8 @@ const bgm = (() => {
 
   return { start, stop };
 })();
+const CHARACTERS = Array.isArray(window.CHARACTERS) ? window.CHARACTERS : [];
 // Danh sách nhân vật — thay link img bằng link ảnh trực tiếp của bạn
-const CHARACTERS = [
-  {
-    id: "nobita",
-    name: "Nobita",
-    shortName: "Nobita",
-    img: "https://cdna.artstation.com/p/assets/images/images/059/854/746/large/escape-all-002.jpg?1677270490", // Dán link ảnh Nobita
-    battleImg: "https://i.postimg.cc/W1xs5Yy6/dfvnqh4-22dbca51-cbd5-452a-9f4d-f229b6b577be.png",
-    maxHp: 115,
-    atk: 20,
-    counterAtk: 18
-  },
-  {
-    id: "doraemon",
-    name: "Doraemon",
-    shortName: "Doraemon",
-    img: "https://i.pinimg.com/736x/83/db/b8/83dbb827c5416b02c12b1aa30de233cd.jpg", 
-    battleImg: "https://i.postimg.cc/vTKKGkfx/hinh-anh-doremon-an-banh-033147221.png",// Dán link ảnh Doraemon
-    maxHp: 105,
-    atk: 24,
-    counterAtk: 20
-  },
-  {
-    id: "meliodas",
-    name: "Meliodas",
-    shortName: "Meliodas",
-    img: "https://freepngimg.com/thumb/anime/111028-meliodas-free-hd-image.png", // Dán link ảnh Meliodas
-    battleImg: "https://i.postimg.cc/hPgKX3zP/111206-deadly-the-seven-meliodas-sins.png",
-    maxHp: 100,
-    atk: 26,
-    counterAtk: 21
-  },
-  {
-    id: "aizen",
-    name: "Aizen",
-    shortName: "Aizen",
-    img: "https://i.pinimg.com/736x/4e/87/eb/4e87eba4870e98df1286b8701c7ef6ed.jpg", // Dán link ảnh Aizen
-    battleImg: "https://i.postimg.cc/zv84G6dt/31994ca322af8bba75d3e703e8d95fc9.png",
-    maxHp: 95,
-    atk: 28,
-    counterAtk: 20
-  },
-  {
-    id: "luffy",
-    name: "Luffy",
-    shortName: "Luffy",
-    img: "https://i.pinimg.com/1200x/21/04/61/210461817ae787181fd62449edd362c2.jpg", // Dán link ảnh Luffy
-    battleImg: "https://i.postimg.cc/ncwSyXJh/9c5b138d075cd620a151956d43b50c4f.png",
-    maxHp: 110,
-    atk: 23,
-    counterAtk: 19
-  },
-  {
-    id: "goku",
-    name: "Goku",
-    shortName: "Goku",
-    img: "https://i.pinimg.com/1200x/68/29/2b/68292b3bd159090ad74b0329a62f370b.jpg", // Dán link ảnh Goku
-     battleImg: "https://i.postimg.cc/wB5VjvSs/374-3741235-ssj-goku-png-son-goku-ssj-render-transparent.png",
-    maxHp: 100,
-    atk: 27,
-    counterAtk: 20
-  },
-  {
-    id: "beerus",
-    name: "Beerus",
-    shortName: "Beerus",
-    img: "https://www.pngitem.com/pimgs/m/113-1133893_bills-dragon-ball-png-png-download-beerus-dragon.png", // Dán link ảnh Beerus
-    battleImg: "https://i.postimg.cc/Gt6YQwZP/beerus-11563289576flts8wgzwo.png",
-    maxHp: 95,
-    atk: 30,
-    counterAtk: 22
-  },
-  {
-    id: "saitama",
-    name: "Saitama",
-    shortName: "Saitama",
-    img: "https://i.pinimg.com/736x/d0/29/34/d02934fcbc2667e35247416d6e5d1061.jpg", // Dán link ảnh Saitama
-    battleImg: "https://i.postimg.cc/0ysZRD4v/abfddd99f1af98cf44c75fe026b36baa.png",
-    maxHp: 90,
-    atk: 34,
-    counterAtk: 22
-  }
-];
-const CHAR_MODELS = {
-  nobita: {
-    bg1: "#1e3a8a",
-    bg2: "#38bdf8",
-    hair: "#1e293b",
-    shirt: "#facc15",
-    pants: "#1d4ed8",
-    prop: "glasses",
-    tag: "👓"
-  },
-  doraemon: {
-    bg1: "#0369a1",
-    bg2: "#38bdf8",
-    hair: "#0284c7",
-    shirt: "#0ea5e9",
-    pants: "#0ea5e9",
-    prop: "bell",
-    tag: "🔔"
-  },
-  meliodas: {
-    bg1: "#713f12",
-    bg2: "#facc15",
-    hair: "#fde047",
-    shirt: "#16a34a",
-    pants: "#1e293b",
-    prop: "sword",
-    tag: "⚔️"
-  },
-  aizen: {
-    bg1: "#3b0764",
-    bg2: "#c084fc",
-    hair: "#78350f",
-    shirt: "#f8fafc",
-    pants: "#0f172a",
-    prop: "glasses",
-    tag: "✨"
-  },
-  luffy: {
-    bg1: "#7f1d1d",
-    bg2: "#f87171",
-    hair: "#0f172a",
-    shirt: "#dc2626",
-    pants: "#2563eb",
-    prop: "hat",
-    tag: "👒"
-  },
-  goku: {
-    bg1: "#7c2d12",
-    bg2: "#fb923c",
-    hair: "#0f172a",
-    shirt: "#ea580c",
-    pants: "#1d4ed8",
-    prop: "spiky",
-    tag: "🔥"
-  },
-  beerus: {
-    bg1: "#4c1d95",
-    bg2: "#a855f7",
-    hair: "#7e22ce",
-    shirt: "#0f172a",
-    pants: "#6b21a8",
-    prop: "ears",
-    tag: "⚡"
-  },
-  saitama: {
-    bg1: "#854d0e",
-    bg2: "#fde047",
-    hair: "none",
-    shirt: "#facc15",
-    pants: "#f8fafc",
-    prop: "cape",
-    tag: "👊"
-  }
-};
-
 function renderPropSvg(prop, shirtColor) {
   if (prop === "glasses") {
     return `
@@ -282,7 +133,18 @@ function renderPropSvg(prop, shirtColor) {
   }
   return `<circle cx="120" cy="152" r="7" fill="${shirtColor}" stroke="#0f172a" stroke-width="2.5"/>`;
 }
+function computeDamage(attacker, defender, comboCount) {
+  const baseAtk = attacker?.stats?.atk ?? 15;
+  const def = defender?.stats?.def ?? 0;
+  const every = attacker?.effects?.critEveryCombo ?? 0;
+  const mult = attacker?.effects?.critMult ?? 1.3;
 
+  const isCrit = every > 0 && comboCount > 0 && comboCount % every === 0;
+  const rawDmg = isCrit ? baseAtk * mult : baseAtk;
+  const finalDmg = Math.max(5, Math.round(rawDmg - def * 0.4));
+
+  return { finalDmg, isCrit, tag: attacker?.effects?.onHitTag || "" };
+}
 function getCharacterModelDataUrl(char) {
   const m = CHAR_MODELS[char.id] || {
     bg1: "#1e293b",
