@@ -1,3 +1,4 @@
+let enemyCombo = 0;
 let currentScore = 0;
 let currentCombo = 0;
 let enemyCombo = 0;
