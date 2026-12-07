@@ -1,4 +1,3 @@
-characters.js
 window.CHARACTERS = [
   {
     id: "nobita",
