@@ -579,19 +579,20 @@ function onSelect(idx) {
     if (currentCombo > maxComboInMatch) {
       maxComboInMatch = currentCombo;
     }
-
+   
     const timeLeftText = timerText ? parseFloat(timerText.textContent) : 0;
     const remainSec = Number.isFinite(timeLeftText) ? Math.max(0, timeLeftText) : 0;
     const rawScore = 100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5);
 
     const result = typeof triggerAttackEffects === "function"
-      ? triggerAttackEffects({
-          attacker: selectedA,
-          defender: selectedB,
-          combo: currentCombo,
-          baseDmg: selectedA?.atk || 25,
-          baseScore: rawScore
-        })
+  ? triggerAttackEffects({
+      attacker: selectedA,
+      defender: selectedB,
+      combo: currentCombo,
+      baseDmg: selectedA?.atk || 25,
+      baseScore: rawScore,
+      side: "a"
+    })
       : {
           dmg: selectedA?.atk || 25,
           healed: 0,
