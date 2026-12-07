@@ -4,26 +4,32 @@
   box-sizing: border-box;
 }
 
+html,
 body {
+  min-height: 100dvh;
   background-color: #111;
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 100vh;
   font-family: sans-serif;
+  overflow-x: hidden;
+}
+
+.hidden {
+  display: none !important;
 }
 
 .arena {
   position: relative;
   width: 100%;
   max-width: 900px;
-  height: 500px;
+  min-height: 540px;
   background: linear-gradient(to bottom, #1a0b2e 0%, #4a154b 55%, #b83b5e 85%);
   border: 4px solid #333;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
-  
+  padding-bottom: 130px;
 }
 
 .sun {
@@ -41,11 +47,12 @@ body {
 
 .pillars {
   position: absolute;
-  bottom: 110px;
+  bottom: 125px;
   width: 100%;
   display: flex;
   justify-content: space-around;
   padding: 0 40px;
+  pointer-events: none;
 }
 
 .pillar {
@@ -56,151 +63,33 @@ body {
   opacity: 0.7;
 }
 
-.floor {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  height: 110px;
-  background: linear-gradient(to bottom, #2b2d42 0%, #161722 100%);
-  border-top: 6px solid #e0a96d;
-}
-
-.battle-zone {
-  position: absolute;
-  bottom: 100px;
-  width: 100%;
+/* HUD */
+.hud {
+  position: relative;
+  padding: 14px 20px 6px;
   display: flex;
-  justify-content: space-between;
-  padding: 0 120px;
-  z-index: 2;
+  align-items: center;
+  gap: 14px;
+  z-index: 10;
 }
 
-.fighters-stage {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding: 0 70px 38px;
-  pointer-events: none;
-  z-index: 12;
-}
-
-.fighter {
+.center-hud {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.char-img {
-  width: 155px;
-  height: 185px;
-  object-fit: contain;
-  display: block;
-}
-
-.player-b .char-img {
-  transform: scaleX(-1);
-}
-
-.name-tag {
-  padding: 3px 14px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  color: #fff;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(255, 209, 102, 0.6);
-}
-.sprite {
-  width: 160px;
-  height: 190px;
-  animation: idleBob 1.4s ease-in-out infinite;
-}
-
-.player-b .sprite {
-  animation-delay: 0.35s;
-}
-
-.aura {
-  position: absolute;
-  bottom: 26px;
-  width: 120px;
-  height: 150px;
-  border-radius: 50%;
-  filter: blur(15px);
-  z-index: -1;
-  animation: auraPulse 1.8s ease-in-out infinite;
-}
-
-.sage-aura {
-  background: radial-gradient(circle, rgba(255, 209, 102, 0.65), rgba(255, 140, 0, 0));
-}
-
-.hollow-aura {
-  background: radial-gradient(circle, rgba(214, 40, 40, 0.65), rgba(114, 9, 183, 0));
-}
-
-.name-tag {
-  margin-top: -6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: bold;
-  color: #fff;
-  border: 1.5px solid rgba(255, 255, 255, 0.4);
-}
-
-.tag-a {
-  background: rgba(243, 114, 44, 0.88);
-}
-
-.tag-b {
-  background: rgba(155, 34, 38, 0.92);
-}
-
-@keyframes idleBob {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-@keyframes auraPulse {
-  0%, 100% {
-    transform: scale(0.95);
-    opacity: 0.7;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
-}
-.fighter .char-img {
-  width: auto;
-  height: 185px;
-  max-width: 170px;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.7));
-  animation: idleBob 1.4s ease-in-out infinite;
-}
-.hud {
-  position: absolute;
-  top: 16px;
-  left: 20px;
-  right: 20px;
+.hud-btns {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  z-index: 10;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .hp-box {
   flex: 1;
+  position: relative;
 }
 
 .hp-right {
@@ -244,35 +133,137 @@ body {
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
 }
 
-/* Hiệu ứng lao lên đánh & rung khi trúng đòn */
+.dmg-popup {
+  position: absolute;
+  top: 42px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ff4d6d;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 8px rgba(255, 77, 109, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.dmg-left {
+  left: 8px;
+}
+
+.dmg-right {
+  right: 8px;
+}
+
+.dmg-popup.show {
+  animation: dmgFloat 0.85s ease-out forwards;
+}
+
+@keyframes dmgFloat {
+  0% { opacity: 1; transform: translateY(0) scale(0.85); }
+  30% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-22px) scale(1); }
+}
+
+/* SÂN ĐẤU & HIỆU ỨNG */
+.fighters-stage {
+  position: relative;
+  min-height: 240px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 16px 70px 18px;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.fighter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.char-img {
+  width: auto;
+  height: 175px;
+  max-width: 165px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.7));
+  animation: idleBob 1.4s ease-in-out infinite;
+}
+
+.player-b .char-img {
+  transform: scaleX(-1);
+}
+
+.name-tag {
+  padding: 3px 14px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 209, 102, 0.6);
+}
+
+@keyframes idleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
 .attack-a {
-  transform: translateX(140px) !important;
-  transition: transform 0.2s ease;
+  transform: translateX(180px) scale(1.06) !important;
+  z-index: 15;
 }
 
 .attack-b {
-  transform: translateX(-140px) !important;
-  transition: transform 0.2s ease;
+  transform: translateX(-180px) scale(1.06) !important;
+  z-index: 15;
 }
 
 .hurt-shake {
-  animation: hurtShake 0.35s ease;
+  animation: hurtShake 0.4s ease !important;
 }
 
 @keyframes hurtShake {
-  0%, 100% { transform: translateX(0); filter: brightness(1); }
-  25% { transform: translateX(-10px); filter: brightness(2) saturate(3); }
-  75% { transform: translateX(10px); filter: brightness(2) saturate(3); }
+  0%, 100% { transform: translateX(0); filter: none; }
+  20% { transform: translateX(-14px); filter: brightness(1.8) saturate(3); }
+  40% { transform: translateX(14px); }
+  60% { transform: translateX(-10px); filter: brightness(1.6) saturate(3); }
+  80% { transform: translateX(10px); }
 }
 
-/* Khung câu hỏi */
-.quiz-panel {
-  position: fixed;
-  bottom: 14px;
+.fx-layer {
+  position: absolute;
   left: 50%;
-  transform: translateX(-50%);
+  top: 44%;
+  width: min(170px, 38vw);
+  max-height: 170px;
+  object-fit: contain;
+  transform: translate(-50%, -50%) scale(0.65);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 35;
+  transition: opacity 0.12s ease, transform 0.25s ease;
+}
+
+.fx-layer--self {
+  left: 28%;
+  top: 52%;
+}
+
+.fx-layer.is-show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+/* KHUNG CÂU HỎI */
+.quiz-panel {
+  position: relative;
   width: 92%;
-  max-width: 900px;
+  max-width: 860px;
+  margin: 0 auto;
   background: rgba(20, 20, 32, 0.94);
   border: 2px solid #444;
   border-radius: 10px;
@@ -281,38 +272,6 @@ body {
   z-index: 20;
 }
 
-.question-text {
-  font-size: 15px;
-  font-weight: bold;
-  margin-bottom: 10px;
-}
-
-.answers-box {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.ans-btn {
-  padding: 8px 12px;
-  border: 1px solid #666;
-  border-radius: 6px;
-  background: #2b2d42;
-  color: #fff;
-  cursor: pointer;
-  text-align: left;
-  font-size: 13px;
-}
-
-.ans-btn:hover {
-  background: #3d405b;
-}
-
-.status-log {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #ffd166;
-}
 .timer-wrap {
   margin-bottom: 10px;
 }
@@ -345,1035 +304,7 @@ body {
   background: linear-gradient(90deg, #f97316, #ef4444);
 }
 
-.ans-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-/* Đảm bảo nhân vật di chuyển mượt */
-.fighter {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Naruto lao sang phải tung đòn */
-.attack-a {
-  transform: translateX(220px) scale(1.08) !important;
-  z-index: 15;
-}
-
-/* Ichigo lao sang trái tung đòn */
-.attack-b {
-  transform: translateX(-220px) scale(1.08) !important;
-  z-index: 15;
-}
-
-/* Hiệu ứng trúng đòn rung mạnh + nháy đỏ */
-.hurt-shake {
-  animation: hurtShake 0.4s ease !important;
-}
-
-@keyframes hurtShake {
-  0%, 100% { transform: translateX(0); filter: none; }
-  20% { transform: translateX(-16px); filter: brightness(1.8) sepia(1) hue-rotate(-50deg) saturate(5); }
-  40% { transform: translateX(16px); }
-  60% { transform: translateX(-12px); filter: brightness(1.6) sepia(1) hue-rotate(-50deg) saturate(5); }
-  80% { transform: translateX(12px); }
-}
-.hp-box {
-  position: relative;
-}
-
-/* Số -HP nhảy ra ngay dưới/cạnh thanh máu */
-.dmg-popup {
-  position: absolute;
-  top: 42px;
-  font-size: 20px;
-  font-weight: 900;
-  color: #ff4d6d;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 8px rgba(255, 77, 109, 0.7);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 15;
-}
-
-.dmg-left {
-  left: 8px;
-}
-
-.dmg-right {
-  right: 8px;
-}
-
-.dmg-popup.show {
-  animation: dmgFloat 0.85s ease-out forwards;
-}
-
-@keyframes dmgFloat {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(0.85);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-6px) scale(1.15);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-22px) scale(1);
-  }
-}
-
-/* Bảng Chiến Thắng nằm ngay giữa đấu trường */
-.winner-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(10, 10, 18, 0.65);
-  backdrop-filter: blur(3px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 30;
-}
-
-.winner-overlay.hidden {
-  display: none;
-}
-
-.winner-box {
-  background: linear-gradient(145deg, #1e1b2e, #2b2342);
-  border: 2px solid #ffd166;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8), 0 0 20px rgba(255, 209, 102, 0.35);
-  border-radius: 14px;
-  padding: 22px 32px;
-  text-align: center;
-  animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.winner-title {
-  font-size: 24px;
-  font-weight: 900;
-  color: #ffd166;
-  letter-spacing: 0.5px;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
-  margin-bottom: 6px;
-}
-
-.winner-sub {
-  font-size: 14px;
-  color: #e2e8f0;
-  margin-bottom: 16px;
-}
-
-.restart-btn {
-  padding: 9px 22px;
-  font-size: 14px;
+.question-text {
+  font-size: 15px;
   font-weight: bold;
-  color: #1a1a2e;
-  background: #ffd166;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.restart-btn:hover {
-  background: #ffe08a;
-  transform: scale(1.05);
-}
-
-@keyframes popIn {
-  from { opacity: 0; transform: scale(0.8); }
-  to { opacity: 1; transform: scale(1); }
-}
-.select-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(10, 12, 24, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-  z-index: 40;
-  overflow: hidden;
-}
-
-.select-overlay.hidden {
-  display: none;
-}
-
-.select-card {
-  width: 100%;
-  max-width: 960px;
-  max-height: 92%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: #181b2e;
-  border: 2px solid #ffd166;
-  border-radius: 14px;
-  padding: 14px 16px;
-  color: #f8fafc;
-  box-sizing: border-box;
-}
-
-.select-title {
-  margin: 0;
-  text-align: center;
-  font-size: 18px;
-  font-weight: 900;
-  color: #ffd166;
-}
-
-.select-sub {
-  margin: 4px 0 12px;
-  text-align: center;
-  font-size: 12px;
-  color: #cbd5e1;
-}
-
-.select-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.select-group {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
-  padding: 8px;
-  min-width: 0;
-}
-
-.group-heading {
-  font-size: 12px;
-  font-weight: 800;
-  color: #ffd166;
-  margin-bottom: 8px;
-  text-align: center;
-}
-
-.char-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.char-option {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 6px 4px;
-  border-radius: 8px;
-  border: 2px solid rgba(255, 255, 255, 0.15);
-  background: #232842;
-  color: #f8fafc;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.char-option:hover {
-  border-color: #94a3b8;
-  background: #2d3454;
-}
-
-.char-option.active {
-  border-color: #ffd166;
-  background: #3b3324;
-  box-shadow: 0 0 0 1px #ffd166;
-}
-
-.char-option img {
-  width: 58px;
-  height: 58px;
-  object-fit: cover;
-  border-radius: 6px;
-  background: #0f172a;
-}
-
-.char-option-name {
-  font-size: 11px;
-  font-weight: 700;
-  color: #ffffff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.select-actions {
-  margin-top: 12px;
-  display: flex;
-  justify-content: center;
-}
-
-.start-btn {
-  padding: 9px 24px;
-  font-size: 14px;
-  font-weight: 900;
-  color: #111827;
-  background: #ffd166;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.start-btn:hover {
-  transform: scale(1.04);
-}
-// Danh sách nhân vật — thay link img bằng link ảnh trực tiếp của bạn
-const CHARACTERS = [
-  {
-    id: "naruto",
-    name: "Naruto (Tiên Nhân)",
-    shortName: "Naruto",
-    img: "", // Dán link ảnh Naruto vào đây
-    atk: 25
-  },
-  {
-    id: "ichigo",
-    name: "Ichigo (Bán Hollow)",
-    shortName: "Ichigo",
-    img: "", // Dán link ảnh Ichigo vào đây
-    atk: 25
-  }
-];
-
-let selectedA = CHARACTERS[0];
-let selectedB = CHARACTERS[1];
-
-let hpA = 100;
-let hpB = 100;
-let turnCount = 0;
-let currentQuestion = null;
-
-const QUESTION_TIME_MS = 5000;
-let timerId = null;
-let startTime = 0;
-let isLocked = true; // Chờ chọn nhân vật xong mới mở khóa
-
-const selectScreen = document.getElementById("char-select-screen");
-const pickAList = document.getElementById("pick-a-list");
-const pickBList = document.getElementById("pick-b-list");
-const startBattleBtn = document.getElementById("start-battle-btn");
-
-const hpAText = document.getElementById("hp-a-text");
-const hpBText = document.getElementById("hp-b-text");
-const hpABar = document.getElementById("hp-a-bar");
-const hpBBar = document.getElementById("hp-b-bar");
-const dmgAEl = document.getElementById("dmg-a");
-const dmgBEl = document.getElementById("dmg-b");
-
-const timerText = document.getElementById("timer-text");
-const timerFill = document.getElementById("timer-fill");
-const qEl = document.getElementById("question-text");
-const ansBox = document.getElementById("answers-box");
-const logEl = document.getElementById("status-log");
-
-const winnerOverlay = document.getElementById("winner-overlay");
-const winnerTitle = document.getElementById("winner-title");
-const winnerSub = document.getElementById("winner-sub");
-const restartBtn = document.getElementById("restart-btn");
-
-const fighters = document.querySelectorAll(".fighter");
-const fighterA = document.querySelector(".player-a") || fighters[0];
-const fighterB = document.querySelector(".player-b") || fighters[1];
-const imgA = fighterA ? fighterA.querySelector(".char-img") : null;
-const imgB = fighterB ? fighterB.querySelector(".char-img") : null;
-const nameTagA = fighterA ? fighterA.querySelector(".name-tag") : null;
-const nameTagB = fighterB ? fighterB.querySelector(".name-tag") : null;
-
-function renderPickerButtons() {
-  if (!pickAList || !pickBList) return;
-  pickAList.innerHTML = "";
-  pickBList.innerHTML = "";
-
-  CHARACTERS.forEach((char) => {
-    const btnA = document.createElement("button");
-    btnA.type = "button";
-    btnA.className = "char-option" + (selectedA.id === char.id ? " active" : "");
-    btnA.innerHTML = `
-      ${char.img ? `<img src="${char.img}" alt="${char.shortName}">` : `<div style="width:54px;height:54px;border-radius:8px;background:#334155;display:grid;place-items:center;font-weight:bold;">${char.shortName[0]}</div>`}
-      <span class="char-option-name">${char.shortName}</span>
-    `;
-    btnA.onclick = () => {
-      selectedA = char;
-      renderPickerButtons();
-    };
-    pickAList.appendChild(btnA);
-
-    const btnB = document.createElement("button");
-    btnB.type = "button";
-    btnB.className = "char-option" + (selectedB.id === char.id ? " active" : "");
-    btnB.innerHTML = `
-      ${char.img ? `<img src="${char.img}" alt="${char.shortName}">` : `<div style="width:54px;height:54px;border-radius:8px;background:#334155;display:grid;place-items:center;font-weight:bold;">${char.shortName[0]}</div>`}
-      <span class="char-option-name">${char.shortName}</span>
-    `;
-    btnB.onclick = () => {
-      selectedB = char;
-      renderPickerButtons();
-    };
-    pickBList.appendChild(btnB);
-  });
-}
-
-function applySelectedCharacters() {
-  if (imgA && selectedA.img) imgA.src = selectedA.img;
-  if (imgB && selectedB.img) imgB.src = selectedB.img;
-  if (nameTagA) nameTagA.textContent = selectedA.shortName.toUpperCase();
-  if (nameTagB) nameTagB.textContent = selectedB.shortName.toUpperCase();
-
-  // Cập nhật nhãn thanh máu nếu cấu trúc label có sẵn
-  const labelA = hpAText ? hpAText.parentElement : null;
-  const labelB = hpBText ? hpBText.parentElement : null;
-  if (labelA && hpAText) {
-    labelA.innerHTML = `${selectedA.shortName} (A) — <span id="hp-a-text">${hpA}</span> HP`;
-  }
-  if (labelB && hpBText) {
-    labelB.innerHTML = `${selectedB.shortName} (B) — <span id="hp-b-text">${hpB}</span> HP`;
-  }
-}
-
-function openCharacterSelect() {
-  stopTimer();
-  isLocked = true;
-  if (winnerOverlay) winnerOverlay.classList.add("hidden");
-  renderPickerButtons();
-  if (selectScreen) selectScreen.classList.remove("hidden");
-}
-
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randInt(0, i);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function generateMathQuestion() {
-  const type = randInt(1, 3);
-  let text = "";
-  let answer = 0;
-
-  if (type === 1) {
-    const x = randInt(10, 60);
-    const y = randInt(5, 45);
-    text = `${x} + ${y} = ?`;
-    answer = x + y;
-  } else if (type === 2) {
-    const x = randInt(25, 99);
-    const y = randInt(5, x - 1);
-    text = `${x} - ${y} = ?`;
-    answer = x - y;
-  } else {
-    const x = randInt(2, 12);
-    const y = randInt(2, 10);
-    text = `${x} × ${y} = ?`;
-    answer = x * y;
-  }
-
-  const pool = new Set([answer]);
-  while (pool.size < 4) {
-    const delta = randInt(-10, 10);
-    const cand = answer + (delta === 0 ? 4 : delta);
-    if (cand >= 0) pool.add(cand);
-  }
-
-  const options = shuffle([...pool]);
-  return {
-    text,
-    options,
-    correctIndex: options.indexOf(answer)
-  };
-}
-
-function stopTimer() {
-  if (timerId !== null) {
-    clearInterval(timerId);
-    timerId = null;
-  }
-}
-
-function setDisabled(state) {
-  ansBox.querySelectorAll("button").forEach((b) => {
-    b.disabled = state;
-  });
-}
-
-function showDamage(el, amount) {
-  if (!el) return;
-  el.textContent = `-${amount} HP`;
-  el.classList.remove("show");
-  void el.offsetWidth;
-  el.classList.add("show");
-}
-
-function updateHP() {
-  hpA = Math.max(0, hpA);
-  hpB = Math.max(0, hpB);
-  const curHpAText = document.getElementById("hp-a-text");
-  const curHpBText = document.getElementById("hp-b-text");
-  if (curHpAText) curHpAText.textContent = hpA;
-  if (curHpBText) curHpBText.textContent = hpB;
-  if (hpABar) hpABar.style.width = hpA + "%";
-  if (hpBBar) hpBBar.style.width = hpB + "%";
-}
-
-function playAnim(el, cls, ms = 400) {
-  if (!el) return;
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-  setTimeout(() => el.classList.remove(cls), ms);
-}
-
-function showWinner(title, sub) {
-  if (winnerTitle) winnerTitle.textContent = title;
-  if (winnerSub) winnerSub.textContent = sub;
-  if (winnerOverlay) winnerOverlay.classList.remove("hidden");
-}
-
-function checkEnd() {
-  if (hpB <= 0) {
-    stopTimer();
-    isLocked = true;
-    setDisabled(true);
-    logEl.textContent = "Trận đấu kết thúc!";
-    showWinner(`${selectedA.shortName.toUpperCase()} CHIẾN THẮNG!`, `${selectedB.shortName} đã cạn toàn bộ HP`);
-    return true;
-  }
-  if (hpA <= 0) {
-    stopTimer();
-    isLocked = true;
-    setDisabled(true);
-    logEl.textContent = "Trận đấu kết thúc!";
-    showWinner(`${selectedB.shortName.toUpperCase()} CHIẾN THẮNG!`, `${selectedA.shortName} đã cạn toàn bộ HP`);
-    return true;
-  }
-  return false;
-}
-
-function onTimeout() {
-  if (isLocked) return;
-  isLocked = true;
-  setDisabled(true);
-
-  const dmg = 20;
-  hpA -= dmg;
-  playAnim(fighterB, "attack-b", 260);
-  setTimeout(() => {
-    playAnim(fighterA, "hurt-shake", 400);
-    showDamage(dmgAEl, dmg);
-    updateHP();
-    if (!checkEnd()) {
-      turnCount++;
-      setTimeout(renderQuestion, 750);
-    }
-  }, 150);
-
-  const rightAns = currentQuestion.options[currentQuestion.correctIndex];
-  logEl.textContent = `Hết 5s! Đáp án là ${rightAns} — ${selectedB.shortName} phản công!`;
-}
-
-function startTimer() {
-  stopTimer();
-  startTime = performance.now();
-  timerFill.style.width = "100%";
-  timerFill.classList.remove("danger");
-  timerText.textContent = "5.0s";
-
-  timerId = setInterval(() => {
-    if (isLocked) return;
-    const elapsed = performance.now() - startTime;
-    const remain = Math.max(0, QUESTION_TIME_MS - elapsed);
-    const pct = (remain / QUESTION_TIME_MS) * 100;
-
-    timerFill.style.width = pct.toFixed(1) + "%";
-    timerText.textContent = (remain / 1000).toFixed(1) + "s";
-
-    if (remain <= 1500) {
-      timerFill.classList.add("danger");
-    }
-    if (remain <= 0) {
-      stopTimer();
-      onTimeout();
-    }
-  }, 50);
-}
-
-function onSelect(idx) {
-  if (isLocked || !currentQuestion) return;
-  stopTimer();
-  isLocked = true;
-  setDisabled(true);
-
-  if (idx === currentQuestion.correctIndex) {
-    const dmg = selectedA.atk || 25;
-    hpB -= dmg;
-    playAnim(fighterA, "attack-a", 260);
-    setTimeout(() => {
-      playAnim(fighterB, "hurt-shake", 400);
-      showDamage(dmgBEl, dmg);
-      updateHP();
-      if (!checkEnd()) {
-        turnCount++;
-        setTimeout(renderQuestion, 700);
-      }
-    }, 150);
-    logEl.textContent = `Chuẩn! ${selectedA.shortName} tung đòn chính xác!`;
-  } else {
-    const dmg = 20;
-    hpA -= dmg;
-    playAnim(fighterB, "attack-b", 260);
-    setTimeout(() => {
-      playAnim(fighterA, "hurt-shake", 400);
-      showDamage(dmgAEl, dmg);
-      updateHP();
-      if (!checkEnd()) {
-        turnCount++;
-        setTimeout(renderQuestion, 700);
-      }
-    }, 150);
-    const rightAns = currentQuestion.options[currentQuestion.correctIndex];
-    logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} đánh trả!`;
-  }
-}
-
-function renderQuestion() {
-  isLocked = false;
-  currentQuestion = generateMathQuestion();
-  qEl.textContent = `Câu ${turnCount + 1}: ${currentQuestion.text}`;
-  ansBox.innerHTML = "";
-
-  currentQuestion.options.forEach((opt, idx) => {
-    const btn = document.createElement("button");
-    btn.className = "ans-btn";
-    btn.textContent = opt;
-    btn.onclick = () => onSelect(idx);
-    ansBox.appendChild(btn);
-  });
-
-  startTimer();
-}
-
-function startSelectedBattle() {
-  stopTimer();
-  hpA = 100;
-  hpB = 100;
-  turnCount = 0;
-  applySelectedCharacters();
-  updateHP();
-  if (winnerOverlay) winnerOverlay.classList.add("hidden");
-  if (selectScreen) selectScreen.classList.add("hidden");
-  if (logEl) logEl.textContent = `${selectedA.shortName} vs ${selectedB.shortName} — Bắt đầu!`;
-  renderQuestion();
-}
-
-function resetGame() {
-  startSelectedBattle();
-}
-
-if (startBattleBtn) {
-  startBattleBtn.onclick = startSelectedBattle;
-}
-if (restartBtn) {
-  restartBtn.onclick = resetGame;
-}
-
-renderPickerButtons();
-  .char-img {
-  width: 150px;
-  height: 175px;
-  object-fit: contain;
-  display: block;
-}
-
-.player-b .char-img {
-  transform: scaleX(-1);
-}
-  .hud-btns {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.mini-restart.paused {
-  background: #f97316;
-  color: #fff;
-  border-color: #fdba74;
-}
-
-.winner-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.match-stats {
-  margin: 8px 0 12px;
-  font-size: 14px;
-  color: #fde68a;
-}
-
-.score-submit-row {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
-#player-name-input {
-  width: 210px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: rgba(15, 23, 42, 0.9);
-  color: #fff;
-  font-size: 13px;
-}
-
-.score-status {
-  min-height: 18px;
-  font-size: 12px;
-  color: #86efac;
-  margin-bottom: 10px;
-}
-
-.lb-panel {
-  text-align: left;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 10px;
-  padding: 10px;
-  margin-bottom: 14px;
-  max-height: 190px;
-  overflow-y: auto;
-}
-
-.lb-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 800;
-  color: #fbbf24;
-  margin-bottom: 8px;
-}
-
-.lb-refresh-btn {
-  padding: 3px 8px;
-  font-size: 11px;
-  border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(30, 41, 59, 0.9);
-  color: #e2e8f0;
-  cursor: pointer;
-}
-
-.lb-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.lb-table th,
-.lb-table td {
-  padding: 5px 6px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-}
-
-.lb-table th {
-  color: #94a3b8;
-  font-weight: 700;
-}
-
-.lb-empty,
-.lb-loading {
-  font-size: 12px;
-  color: #cbd5e1;
-  text-align: center;
-  padding: 10px 0;
-}
-  .lb-table,
-.lb-table th,
-.lb-table td {
-  color: #f1f5f9;
-}
-
-.lb-table td:nth-child(4) {
-  color: #fde047;
-  font-weight: 700;
-}
-
-.lb-table td:nth-child(5) {
-  color: #86efac;
-}
-
-#submit-score-btn,
-#restart-btn,
-.mini-restart {
-  background: #334155;
-  color: #f8fafc;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  border-radius: 8px;
-  padding: 7px 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-#submit-score-btn:hover:not(:disabled),
-#restart-btn:hover,
-.mini-restart:hover {
-  background: #475569;
-  color: #ffffff;
-}
-
-#submit-score-btn:disabled {
-  background: #1e293b;
-  color: #94a3b8;
-  opacity: 0.85;
-  cursor: default;
-}
-  /* Khung hộp thoại & bảng xếp hạng co giãn gọn trên điện thoại */
-.winner-box,
-.winner-card,
-.leaderboard-box {
-  width: min(94vw, 440px);
-  max-width: 94vw;
-  max-height: 88vh;
-  overflow-y: auto;
-  box-sizing: border-box;
-}
-
-.lb-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-.lb-table th,
-.lb-table td {
-  padding: 6px 4px;
-  font-size: 12.5px;
-  word-break: break-word;
-}
-
-@media (max-width: 600px) {
-  .winner-box,
-  .winner-card {
-    padding: 16px 14px;
-    border-radius: 16px;
-  }
-
-  .winner-box h1,
-  .winner-box h2,
-  .winner-card h1,
-  .winner-card h2 {
-    font-size: clamp(22px, 6.5vw, 30px);
-  }
-
-  /* Ô nhập tên + nút Lưu điểm xếp gọn hoặc xuống hàng hợp lý */
-  .save-score-row,
-  .score-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .save-score-row input,
-  .score-form input {
-    flex: 1 1 160px;
-    min-width: 0;
-  }
-
-  #submit-score-btn {
-    flex: 0 0 auto;
-  }
-
-  /* Cụm nút cuối trận dễ bấm bằng ngón cái */
-  .winner-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: 100%;
-  }
-
-  .winner-actions button,
-  #restart-btn,
-  .mini-restart {
-    width: 100%;
-    min-height: 42px;
-    font-size: 14px;
-  }
-
-  /* Đáp án toán học 4 lựa chọn xếp 1 cột trên màn hẹp để không vỡ chữ phân số */
-  .ans-grid,
-  #ans-box {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .ans-btn {
-    min-height: 44px;
-    font-size: 15px;
-  }
-}
-  /* Lưới chọn nhân vật co giãn theo chiều rộng */
-.roster-grid,
-.character-grid,
-.fighters-grid,
-.select-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.roster-card,
-.character-card,
-.fighter-card,
-.char-item {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 6px 4px;
-  box-sizing: border-box;
-}
-
-.roster-card img,
-.character-card img,
-.fighter-card img,
-.char-item img {
-  width: 100%;
-  max-width: 64px;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-  border-radius: 10px;
-}
-
-.roster-card span,
-.character-card span,
-.fighter-card span,
-.char-item span,
-.char-name {
-  width: 100%;
-  font-size: 11px;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (max-width: 600px) {
-  .select-columns,
-  .sides-wrap,
-  .vs-select-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .roster-grid,
-  .character-grid,
-  .fighters-grid,
-  .select-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .roster-card span,
-  .character-card span,
-  .fighter-card span,
-  .char-item span,
-  .char-name {
-    font-size: 10.5px;
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    word-break: break-word;
-  }
-}
-  html,
-body {
-  margin: 0;
-  padding: 0;
-  min-height: 100dvh;
-  background-color: #161329;
-  overflow-x: hidden;
-}
-
-@media (max-width: 600px) {
-  /* Gom cụm nút Pause / Đổi nhân vật / Restart nằm ngang gọn gàng */
-  .controls-row,
-  .battle-controls,
-  .top-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    justify-content: center;
-  }
-
-  .controls-row button,
-  .battle-controls button,
-  .top-actions button {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 7px 10px;
-    font-size: 13px;
-  }
-
-  /* Giữ thanh HP và tên đấu sĩ không bị xuống dòng lộn xộn */
-  .hp-text,
-  .fighter-hp {
-    .arena-fx-layer {
-  position: relative;
-  pointer-events: none;
-}
-
-.fx-sprite {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(180px, 42vw);
-  height: auto;
-  transform: translate(-50%, -50%) scale(0.7);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 20;
-  transition: opacity 0.12s ease, transform 0.25s ease;
-}
-
-.fx-sprite.is-active {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1.05);
-}
-    .fx-layer {
-  position: absolute;
-  left: 50%;
-  top: 45%;
-  width: min(170px, 38vw);
-  max-height: 170px;
-  object-fit: contain;
-  transform: translate(-50%, -50%) scale(0.65);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 30;
-  transition: opacity 0.12s ease, transform 0.25s ease;
-}
-
-.fx-layer.is-show {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1.08);
-}
-    font-size: 12px;
-    line-height: 1.25;
-  }
-}
+  margin-
