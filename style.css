@@ -1333,6 +1333,28 @@ body {
   /* Giữ thanh HP và tên đấu sĩ không bị xuống dòng lộn xộn */
   .hp-text,
   .fighter-hp {
+    .arena-fx-layer {
+  position: relative;
+  pointer-events: none;
+}
+
+.fx-sprite {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(180px, 42vw);
+  height: auto;
+  transform: translate(-50%, -50%) scale(0.7);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+  transition: opacity 0.12s ease, transform 0.25s ease;
+}
+
+.fx-sprite.is-active {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.05);
+}
     font-size: 12px;
     line-height: 1.25;
   }
