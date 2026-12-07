@@ -1150,56 +1150,6 @@ const res = await submitScoreOnline({
   }
   let fxTimer = null;
 
-function playEffectImage(src, durationMs = 550) {
-  const fxEl = document.getElementById("fx-overlay");
-  if (!fxEl || !src) return;
-
-  clearTimeout(fxTimer);
-  fxEl.classList.remove("is-active");
-
-  // Ép reflow nhẹ để gif / animation chạy lại từ đầu khi đánh liên tiếp
-  void fxEl.offsetWidth;
-  fxEl.src = src;
-  fxEl.classList.add("is-active");
-
-  fxTimer = setTimeout(() => {
-    fxEl.classList.remove("is-active");
-  }, durationMs);
-}
-
-function triggerFighterVisualEffect(fighter, type = "hit") {
-  const eff = fighter?.effect || {};
-  const assets = window.EFFECT_ASSETS || {};
-
-  let imgUrl = "";
-  if (type === "crit") {
-    imgUrl = eff.critImg || eff.hitImg || assets.crit || assets.hit || "";
-  } else if (type === "heal") {
-    imgUrl = eff.healImg || assets.heal || "";
-  } else {
-    imgUrl = eff.hitImg || assets.hit || "";
-  }
-
-  if (imgUrl) {
-    playEffectImage(imgUrl, type === "crit" ? 700 : 500);
-  }
-}
-}
-
-window.handleSaveScore = handleSaveScore;
-window.refreshWinnerLeaderboard = refreshWinnerLeaderboard;
-function getEffectImageUrl(fighter, type = "hit") {
-  const eff = fighter?.effect || {};
-  const shared = window.EFFECT_ASSETS || {};
-
-  if (type === "crit") {
-    return eff.critImg || eff.effectImg || shared.crit || shared.hit || "";
-  }
-  if (type === "heal") {
-    return eff.healImg || shared.heal || "";
-  }
-  return eff.effectImg || eff.hitImg || shared.hit || "";
-}
 const FX_TIMERS = { target: null, self: null };
 
 function ensureFxElements() {
@@ -1254,7 +1204,7 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 550) {
 
   clearTimeout(FX_TIMERS[slotKey]);
   el.classList.remove("is-show");
-  void el.offsetWidth; // reset animation khi ra đòn liên tiếp
+  void el.offsetWidth;
   el.src = imgUrl;
   el.classList.add("is-show");
 
@@ -1263,7 +1213,6 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 550) {
   }, durationMs);
 }
 
-// Gọi hàm này ngay lúc người chơi / phe A trả lời đúng và ra đòn
 function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, baseScore = 10 }) {
   const atkEff = attacker?.effect || {};
   const defEff = defender?.effect || {};
@@ -1284,11 +1233,22 @@ function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, b
   const scoreMult = Number(atkEff.scoreMult ?? 1);
   const gainedScore = Math.max(1, Math.round(baseScore * (Number.isFinite(scoreMult) ? scoreMult : 1)));
 
-  // 1. Hiện ảnh hiệu ứng đòn đánh / chí mạng
   const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
   playFxOnSlot("target", attackImg, isCrit ? 700 : 500);
 
-  // 2. Nếu có hồi máu theo combo thì hiện thêm ảnh hồi máu
+  if (healed > 0) {
+    const healImg = getFighterEffectImg(attacker, "heal");
+    playFxOnSlot("self", healImg, 600);
+  }
+
+  return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
+}
+
+// Gắn global để gọi ở mọi nơi và test trực tiếp trên Console
+window.ensureFxElements = ensureFxElements;
+window.getFighterEffectImg = getFighterEffectImg;
+window.playFxOnSlot = playFxOnSlot;
+window.triggerAttackEffects = triggerAttackEffects;
   if (healed > 0) {
     const healImg = getFighterEffectImg(attacker, "heal");
     playFxOnSlot("self", healImg, 600);
