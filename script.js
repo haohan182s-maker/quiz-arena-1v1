@@ -1,3 +1,81 @@
+let currentScore = 0;
+let currentCombo = 0;
+let enemyCombo = 0;
+let maxComboInMatch = 0;
+let scoreSavedThisMatch = false;
+function executeStrike({
+  attacker,
+  defender,
+  combo = 1,
+  baseDmg = 20,
+  baseScore = 0,
+  side = "a",
+  isPlayer = true
+}) {
+  const result =
+    typeof triggerAttackEffects === "function"
+      ? triggerAttackEffects({
+          attacker,
+          defender,
+          combo,
+          baseDmg,
+          baseScore,
+          side
+        })
+      : {
+          dmg: baseDmg,
+          healed: 0,
+          gainedScore: baseScore,
+          isCrit: false,
+          label: ""
+        };
+
+  if (isPlayer) {
+    currentScore += result.gainedScore;
+    hpB = Math.max(0, hpB - result.dmg);
+    if (result.healed > 0) {
+      const maxHpA = attacker?.maxHp || 100;
+      hpA = Math.min(maxHpA, hpA + result.healed);
+    }
+  } else {
+    hpA = Math.max(0, hpA - result.dmg);
+    if (result.healed > 0) {
+      const maxHpB = attacker?.maxHp || 100;
+      hpB = Math.min(maxHpB, hpB + result.healed);
+    }
+  }
+
+  if (typeof sfx !== "undefined" && sfx) {
+    if (result.isCrit) {
+      sfx.crit(attacker?.id);
+    } else if (isPlayer) {
+      sfx.hit(attacker?.id);
+    } else {
+      sfx.hurt();
+    }
+    if (result.healed > 0) {
+      setTimeout(() => sfx.heal(), 160);
+    }
+  }
+
+  const atkEl = isPlayer ? fighterA : fighterB;
+  const defEl = isPlayer ? fighterB : fighterA;
+  const atkCls = isPlayer ? "attack-a" : "attack-b";
+  const dmgEl = isPlayer ? dmgBEl : dmgAEl;
+
+  playAnim(atkEl, atkCls, 260);
+  setTimeout(() => {
+    playAnim(defEl, "hurt-shake", 400);
+    showDamage(dmgEl, result.dmg);
+    updateHP();
+    if (!checkEnd()) {
+      turnCount++;
+      setTimeout(renderQuestion, 700);
+    }
+  }, 150);
+
+  return result;
+}
 const sfx = (() => {
   let ctx = null;
   let muted = false;
@@ -761,23 +839,58 @@ function onTimeout() {
   isLocked = true;
   setDisabled(true);
 
-  const dmg = selectedB.counterAtk || 20;
-  hpA -= dmg;
+  enemyCombo += 1;
+
+  const result =
+    typeof triggerAttackEffects === "function"
+      ? triggerAttackEffects({
+          attacker: selectedB,
+          defender: selectedA,
+          combo: enemyCombo,
+          baseDmg: selectedB?.counterAtk || selectedB?.atk || 20,
+          baseScore: 0,
+          side: "b"
+        })
+      : {
+          dmg: selectedB?.counterAtk || 20,
+          healed: 0,
+          gainedScore: 0,
+          isCrit: false,
+          label: ""
+        };
+
+  hpA = Math.max(0, hpA - result.dmg);
+  if (result.healed > 0) {
+    const maxHpB = selectedB?.maxHp || 100;
+    hpB = Math.min(maxHpB, hpB + result.healed);
+  }
+
+  if (typeof sfx !== "undefined" && sfx) {
+    if (result.isCrit) {
+      sfx.crit(selectedB?.id);
+    } else {
+      sfx.hurt();
+    }
+    if (result.healed > 0) {
+      setTimeout(() => sfx.heal(), 160);
+    }
+  }
+
   playAnim(fighterB, "attack-b", 260);
   setTimeout(() => {
     playAnim(fighterA, "hurt-shake", 400);
-    showDamage(dmgAEl, dmg);
+    showDamage(dmgAEl, result.dmg);
     updateHP();
     if (!checkEnd()) {
       turnCount++;
       setTimeout(renderQuestion, 750);
     }
   }, 150);
-if (typeof sfx !== "undefined" && sfx) {
-  sfx.hurt();
-}
+
   const rightAns = currentQuestion.options[currentQuestion.correctIndex];
-  logEl.textContent = `Hết 5s! Đáp án là ${rightAns} — ${selectedB.shortName} phản công (-${dmg} HP)!`;
+  const critTag = result.isCrit ? " [ĐỐI THỦ CHÍ MẠNG!]" : "";
+  const healTag = result.healed > 0 ? ` (${selectedB.shortName} +${result.healed} HP)` : "";
+  logEl.textContent = `Hết giờ! Đáp án là ${rightAns} — ${selectedB.shortName} phản công (-${result.dmg} HP)${critTag}${healTag}!`;
 }
 
 function onSelect(idx) {
@@ -791,37 +904,28 @@ function onSelect(idx) {
     if (currentCombo > maxComboInMatch) {
       maxComboInMatch = currentCombo;
     }
-   
+
     const timeLeftText = timerText ? parseFloat(timerText.textContent) : 0;
     const remainSec = Number.isFinite(timeLeftText) ? Math.max(0, timeLeftText) : 0;
     const rawScore = 100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5);
 
-    const result = typeof triggerAttackEffects === "function"
-      if (typeof sfx !== "undefined" && sfx) {
-  if (result.isCrit) {
-    sfx.crit(selectedA?.id);
-  } else {
-    sfx.hit(selectedA?.id);
-  }
-  if (result.healed > 0) {
-    setTimeout(() => sfx.heal(), 160);
-  }
-}
-  ? triggerAttackEffects({
-      attacker: selectedA,
-      defender: selectedB,
-      combo: currentCombo,
-      baseDmg: selectedA?.atk || 25,
-      baseScore: rawScore,
-      side: "a"
-    })
-      : {
-          dmg: selectedA?.atk || 25,
-          healed: 0,
-          gainedScore: rawScore,
-          isCrit: false,
-          label: ""
-        };
+    const result =
+      typeof triggerAttackEffects === "function"
+        ? triggerAttackEffects({
+            attacker: selectedA,
+            defender: selectedB,
+            combo: currentCombo,
+            baseDmg: selectedA?.atk || 25,
+            baseScore: rawScore,
+            side: "a"
+          })
+        : {
+            dmg: selectedA?.atk || 25,
+            healed: 0,
+            gainedScore: rawScore,
+            isCrit: false,
+            label: ""
+          };
 
     currentScore += result.gainedScore;
     hpB = Math.max(0, hpB - result.dmg);
@@ -829,6 +933,17 @@ function onSelect(idx) {
     if (result.healed > 0 && typeof hpA === "number") {
       const maxHpA = selectedA?.maxHp || 100;
       hpA = Math.min(maxHpA, hpA + result.healed);
+    }
+
+    if (typeof sfx !== "undefined" && sfx) {
+      if (result.isCrit) {
+        sfx.crit(selectedA?.id);
+      } else {
+        sfx.hit(selectedA?.id);
+      }
+      if (result.healed > 0) {
+        setTimeout(() => sfx.heal(), 160);
+      }
     }
 
     playAnim(fighterA, "attack-a", 260);
@@ -842,36 +957,65 @@ function onSelect(idx) {
       }
     }, 150);
 
-    const critTag = result.isCrit ? " [CHÍ MẠNG!]" : "";
+    const critTag = result.isCrit ? ` [CHÍ MẠNG x${currentCombo}!]` : ` (Combo x${currentCombo})`;
     const healTag = result.healed > 0 ? ` (+${result.healed} HP)` : "";
     logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${result.dmg} sát thương${critTag}${healTag}!`;
-playFxOnSlot("target", getFighterEffectImg(selectedA, "hit") || window.EFFECT_ASSETS?.hit, 1500);
-    if (typeof getFighterEffectImg === "function" && typeof playFxOnSlot === "function") {
-      const testFxUrl = getFighterEffectImg(selectedA, "hit") || window.EFFECT_ASSETS?.hit;
-      playFxOnSlot("target", testFxUrl, 1200);
-    }
   } else {
     currentCombo = 0;
-    const dmg = selectedB.counterAtk || 20;
-    hpA = Math.max(0, hpA - dmg);
+    enemyCombo += 1;
+
+    const result =
+      typeof triggerAttackEffects === "function"
+        ? triggerAttackEffects({
+            attacker: selectedB,
+            defender: selectedA,
+            combo: enemyCombo,
+            baseDmg: selectedB?.counterAtk || selectedB?.atk || 20,
+            baseScore: 0,
+            side: "b"
+          })
+        : {
+            dmg: selectedB?.counterAtk || selectedB?.atk || 20,
+            healed: 0,
+            gainedScore: 0,
+            isCrit: false,
+            label: ""
+          };
+
+    hpA = Math.max(0, hpA - result.dmg);
+    if (result.healed > 0) {
+      const maxHpB = selectedB?.maxHp || 100;
+      hpB = Math.min(maxHpB, hpB + result.healed);
+    }
+
+    if (typeof sfx !== "undefined" && sfx) {
+      if (result.isCrit) {
+        sfx.crit(selectedB?.id);
+      } else {
+        sfx.hurt();
+      }
+      if (result.healed > 0) {
+        setTimeout(() => sfx.heal(), 160);
+      }
+    }
+
     playAnim(fighterB, "attack-b", 260);
     setTimeout(() => {
       playAnim(fighterA, "hurt-shake", 400);
-      showDamage(dmgAEl, dmg);
+      showDamage(dmgAEl, result.dmg);
       updateHP();
       if (!checkEnd()) {
         turnCount++;
         setTimeout(renderQuestion, 700);
       }
     }, 150);
-    if (typeof sfx !== "undefined" && sfx) {
-  sfx.hurt();
-}
+
     const rightAns = currentQuestion.options[currentQuestion.correctIndex];
-    logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} phản đòn (-${dmg} HP)!`;
+    const critTag = result.isCrit ? " [ĐỐI THỦ CHÍ MẠNG!]" : "";
+    const healTag = result.healed > 0 ? ` (${selectedB.shortName} +${result.healed} HP)` : "";
+    logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} phản đòn (-${result.dmg} HP)${critTag}${healTag}!`;
   }
 }
-
 function startSelectedBattle() {
   currentScore = 0;
   currentCombo = 0;
