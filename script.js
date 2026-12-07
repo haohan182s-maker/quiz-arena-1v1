@@ -622,6 +622,8 @@ function onSelect(idx) {
     const critTag = result.isCrit ? " [CHÍ MẠNG!]" : "";
     const healTag = result.healed > 0 ? ` (+${result.healed} HP)` : "";
     logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${result.dmg} sát thương${critTag}${healTag}!`;
+    const testFxUrl = getFighterEffectImg(selectedA, "hit") || window.EFFECT_ASSETS?.hit;
+playFxOnSlot("target", testFxUrl, 1200);
   } else {
     currentCombo = 0;
     const dmg = selectedB.counterAtk || 20;
