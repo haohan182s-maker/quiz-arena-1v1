@@ -597,7 +597,21 @@ currentScore += gainedScore;
       }
     }, 150);
     logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${dmg} sát thương!`;
-  } else {
+  } 
+  const result = triggerAttackEffects({
+  attacker: currentFighterA,     // nhân vật phe A đang đấu
+  defender: currentFighterB,     // nhân vật phe B đang đấu
+  combo: currentCombo,           // biến đếm combo hiện tại
+  baseDmg: currentFighterA?.atk,
+  baseScore: 10
+});
+
+// Áp dụng kết quả vào máu & điểm của game
+hpB = Math.max(0, hpB - result.dmg);
+if (result.healed > 0) {
+  hpA = Math.min(maxHpA, hpA + result.healed);
+}
+score += result.gainedScore;else {
     // Bên trong nhánh TRẢ LỜI SAI hoặc HẾT GIỜ (onTimeout):
 currentCombo = 0;
     const dmg = selectedB.counterAtk || 20;
@@ -1185,4 +1199,100 @@ function getEffectImageUrl(fighter, type = "hit") {
     return eff.healImg || shared.heal || "";
   }
   return eff.effectImg || eff.hitImg || shared.hit || "";
+}
+const FX_TIMERS = { target: null, self: null };
+
+function ensureFxElements() {
+  const host =
+    document.querySelector(".battle-zone") ||
+    document.querySelector(".arena") ||
+    document.body;
+
+  if (host && getComputedStyle(host).position === "static") {
+    host.style.position = "relative";
+  }
+
+  let targetEl = document.getElementById("fx-target-img");
+  if (!targetEl && host) {
+    targetEl = document.createElement("img");
+    targetEl.id = "fx-target-img";
+    targetEl.className = "fx-layer";
+    targetEl.alt = "";
+    host.appendChild(targetEl);
+  }
+
+  let selfEl = document.getElementById("fx-self-img");
+  if (!selfEl && host) {
+    selfEl = document.createElement("img");
+    selfEl.id = "fx-self-img";
+    selfEl.className = "fx-layer fx-layer--self";
+    selfEl.alt = "";
+    host.appendChild(selfEl);
+  }
+
+  return { targetEl, selfEl };
+}
+
+function getFighterEffectImg(fighter, type = "hit") {
+  const eff = fighter?.effect || {};
+  const shared = window.EFFECT_ASSETS || {};
+
+  if (type === "crit") {
+    return eff.critImg || eff.effectImg || shared.crit || shared.hit || "";
+  }
+  if (type === "heal") {
+    return eff.healImg || shared.heal || "";
+  }
+  return eff.effectImg || eff.hitImg || shared.hit || "";
+}
+
+function playFxOnSlot(slotKey, imgUrl, durationMs = 550) {
+  if (!imgUrl) return;
+  const { targetEl, selfEl } = ensureFxElements();
+  const el = slotKey === "self" ? selfEl : targetEl;
+  if (!el) return;
+
+  clearTimeout(FX_TIMERS[slotKey]);
+  el.classList.remove("is-show");
+  void el.offsetWidth; // reset animation khi ra đòn liên tiếp
+  el.src = imgUrl;
+  el.classList.add("is-show");
+
+  FX_TIMERS[slotKey] = setTimeout(() => {
+    el.classList.remove("is-show");
+  }, durationMs);
+}
+
+// Gọi hàm này ngay lúc người chơi / phe A trả lời đúng và ra đòn
+function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, baseScore = 10 }) {
+  const atkEff = attacker?.effect || {};
+  const defEff = defender?.effect || {};
+
+  const rawAtk = Number(baseDmg ?? attacker?.atk ?? 20);
+  const critEvery = Number(atkEff.critEveryCombo ?? 0);
+  const critMult = Number(atkEff.critMult ?? 1.4);
+  const isCrit = critEvery > 0 && combo > 0 && combo % critEvery === 0;
+
+  let dmg = isCrit ? rawAtk * critMult : rawAtk;
+  const reduction = Math.min(0.8, Math.max(0, Number(defEff.damageReduction ?? 0)));
+  dmg = Math.max(1, Math.round(dmg * (1 - reduction)));
+
+  const healEvery = Number(atkEff.healEveryCombo ?? 0);
+  const healAmount = Number(atkEff.healAmount ?? 0);
+  const healed = healEvery > 0 && combo > 0 && combo % healEvery === 0 ? healAmount : 0;
+
+  const scoreMult = Number(atkEff.scoreMult ?? 1);
+  const gainedScore = Math.max(1, Math.round(baseScore * (Number.isFinite(scoreMult) ? scoreMult : 1)));
+
+  // 1. Hiện ảnh hiệu ứng đòn đánh / chí mạng
+  const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
+  playFxOnSlot("target", attackImg, isCrit ? 700 : 500);
+
+  // 2. Nếu có hồi máu theo combo thì hiện thêm ảnh hồi máu
+  if (healed > 0) {
+    const healImg = getFighterEffectImg(attacker, "heal");
+    playFxOnSlot("self", healImg, 600);
+  }
+
+  return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
 }
