@@ -230,16 +230,89 @@ body {
   50% { transform: translateY(-6px); }
 }
 
-.attack-a {
-  transform: translateX(180px) scale(1.06) !important;
-  z-index: 15;
-}
-
+/* Bỏ lao người — nhân vật chỉ rung/nháy nhẹ hoặc giữ nguyên tư thế đứng */
+.attack-a,
 .attack-b {
-  transform: translateX(-180px) scale(1.06) !important;
-  z-index: 15;
+  transform: none !important;
 }
 
+.fx-layer {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 110px;
+  height: 110px;
+  object-fit: contain;
+  transform: translate(-50%, -50%) scale(0.75);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: transparent;
+}
+
+.fx-layer--self {
+  left: 25%;
+  top: 54%;
+  width: 88px;
+  height: 88px;
+}
+
+/* Phe A đánh -> hiệu ứng bay từ gần Phe A sang phía Phe B */
+.fx-layer.is-show.fx-fly-a {
+  opacity: 1 !important;
+  animation: fxFlyRight 0.45s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+/* Phe B đánh -> hiệu ứng bay từ gần Phe B sang phía Phe A */
+.fx-layer.is-show.fx-fly-b {
+  opacity: 1 !important;
+  animation: fxFlyLeft 0.45s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+/* Hiệu ứng đứng yên / nổ nhẹ tại chỗ (dùng cho hồi máu hoặc dự phòng) */
+.fx-layer.is-show:not(.fx-fly-a):not(.fx-fly-b) {
+  opacity: 1 !important;
+  transform: translate(-50%, -50%) scale(1.05) !important;
+  transition: opacity 0.12s ease, transform 0.22s ease;
+}
+
+@keyframes fxFlyRight {
+  0% {
+    left: 26%;
+    top: 48%;
+    opacity: 0.3;
+    transform: translate(-50%, -50%) scale(0.75);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  100% {
+    left: 74%;
+    top: 46%;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+}
+
+@keyframes fxFlyLeft {
+  0% {
+    left: 74%;
+    top: 48%;
+    opacity: 0.3;
+    transform: translate(-50%, -50%) scale(0.75) scaleX(-1);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08) scaleX(-1);
+  }
+  100% {
+    left: 26%;
+    top: 46%;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18) scaleX(-1);
+  }
+}
 .hurt-shake {
   animation: hurtShake 0.4s ease !important;
 }
