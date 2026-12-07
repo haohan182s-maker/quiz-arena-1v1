@@ -273,7 +273,6 @@ body {
     height: min(64px, 16vw);
   }
 }
-
 /* KHUNG CÂU HỎI */
 .quiz-panel {
   position: relative;
@@ -323,4 +322,246 @@ body {
 .question-text {
   font-size: 15px;
   font-weight: bold;
-  margin-
+  margin-bottom: 10px;
+}
+
+.answers-box {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.ans-btn {
+  padding: 8px 12px;
+  border: 1px solid #666;
+  border-radius: 6px;
+  background: #2b2d42;
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+}
+
+.ans-btn:hover {
+  background: #3d405b;
+}
+
+.ans-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.status-log {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #ffd166;
+}
+
+/* OVERLAY CHỌN NHÂN VẬT & CHIẾN THẮNG */
+.select-overlay,
+.winner-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 24, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 40;
+}
+
+.select-card,
+.winner-box {
+  width: min(94vw, 780px);
+  max-height: 90%;
+  overflow-y: auto;
+  background: #181b2e;
+  border: 2px solid #ffd166;
+  border-radius: 14px;
+  padding: 16px;
+  color: #f8fafc;
+}
+
+.select-title,
+.winner-title {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffd166;
+}
+
+.select-sub,
+.winner-sub {
+  text-align: center;
+  font-size: 12px;
+  color: #cbd5e1;
+  margin: 6px 0 12px;
+}
+
+.select-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.select-group {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.group-heading {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffd166;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.char-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  background: #232842;
+  color: #fff;
+  cursor: pointer;
+}
+
+.char-option.active {
+  border-color: #ffd166;
+  background: #3b3324;
+}
+
+.char-option img {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.char-option-name {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.select-actions,
+.winner-actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.start-btn,
+.restart-btn,
+.mini-restart,
+.lb-refresh-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: #334155;
+  color: #f8fafc;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.start-btn,
+.restart-btn {
+  background: #ffd166;
+  color: #111827;
+  border-color: #ffd166;
+}
+
+.mini-restart.paused {
+  background: #f97316;
+  color: #fff;
+}
+
+.match-stats {
+  text-align: center;
+  margin: 8px 0 12px;
+  font-size: 14px;
+  color: #fde68a;
+}
+
+.score-submit-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+#player-name-input {
+  width: 210px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  color: #fff;
+}
+
+.score-status {
+  text-align: center;
+  min-height: 18px;
+  font-size: 12px;
+  color: #86efac;
+  margin-bottom: 10px;
+}
+
+.lb-panel {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 10px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.lb-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fbbf24;
+  margin-bottom: 8px;
+}
+
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: #f1f5f9;
+}
+
+.lb-table th,
+.lb-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+@media (max-width: 600px) {
+  .fighters-stage {
+    padding: 12px 20px 14px;
+  }
+  .char-img {
+    height: 135px;
+    max-width: 125px;
+  }
+  .select-columns,
+  .answers-box {
+    grid-template-columns: 1fr;
+  }
+}
