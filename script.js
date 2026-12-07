@@ -1134,7 +1134,55 @@ const res = await submitScoreOnline({
     if (saveBtn) saveBtn.disabled = false;
     if (statusEl) statusEl.textContent = "Chưa lưu được — kiểm tra lại SUPABASE_URL, ANON_KEY hoặc quyền Supabase.";
   }
+  let fxTimer = null;
+
+function playEffectImage(src, durationMs = 550) {
+  const fxEl = document.getElementById("fx-overlay");
+  if (!fxEl || !src) return;
+
+  clearTimeout(fxTimer);
+  fxEl.classList.remove("is-active");
+
+  // Ép reflow nhẹ để gif / animation chạy lại từ đầu khi đánh liên tiếp
+  void fxEl.offsetWidth;
+  fxEl.src = src;
+  fxEl.classList.add("is-active");
+
+  fxTimer = setTimeout(() => {
+    fxEl.classList.remove("is-active");
+  }, durationMs);
+}
+
+function triggerFighterVisualEffect(fighter, type = "hit") {
+  const eff = fighter?.effect || {};
+  const assets = window.EFFECT_ASSETS || {};
+
+  let imgUrl = "";
+  if (type === "crit") {
+    imgUrl = eff.critImg || eff.hitImg || assets.crit || assets.hit || "";
+  } else if (type === "heal") {
+    imgUrl = eff.healImg || assets.heal || "";
+  } else {
+    imgUrl = eff.hitImg || assets.hit || "";
+  }
+
+  if (imgUrl) {
+    playEffectImage(imgUrl, type === "crit" ? 700 : 500);
+  }
+}
 }
 
 window.handleSaveScore = handleSaveScore;
 window.refreshWinnerLeaderboard = refreshWinnerLeaderboard;
+function getEffectImageUrl(fighter, type = "hit") {
+  const eff = fighter?.effect || {};
+  const shared = window.EFFECT_ASSETS || {};
+
+  if (type === "crit") {
+    return eff.critImg || eff.effectImg || shared.crit || shared.hit || "";
+  }
+  if (type === "heal") {
+    return eff.healImg || shared.heal || "";
+  }
+  return eff.effectImg || eff.hitImg || shared.hit || "";
+}
