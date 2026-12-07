@@ -5,17 +5,17 @@ window.CHARACTERS = [
     shortName: "Nobita",
     img: "https://cdna.artstation.com/p/assets/images/images/059/854/746/large/escape-all-002.jpg?1677270490",
     battleImg: "https://i.postimg.cc/W1xs5Yy6/dfvnqh4-22dbca51-cbd5-452a-9f4d-f229b6b577be.png",
-    maxHp: 115,
-    atk: 20,
+    maxHp: 500,
+    atk: 30,
     counterAtk: 18,
     effect: {
       label: "Súng không khí",
       scoreMult: 1.05,
       healEveryCombo: 0,
       healAmount: 0,
-      critEveryCombo: 3,
-      critMult: 1.45,
-      damageReduction: 0.05,
+      critEveryCombo: 2,
+      critMult: 1.8,
+      damageReduction: 0.12,
       bonusTimeSec: 0
     }
   },
@@ -25,17 +25,17 @@ window.CHARACTERS = [
     shortName: "Doraemon",
     img: "https://i.pinimg.com/736x/83/db/b8/83dbb827c5416b02c12b1aa30de233cd.jpg",
     battleImg: "https://i.postimg.cc/vTKKGkfx/hinh-anh-doremon-an-banh-033147221.png",
-    maxHp: 105,
-    atk: 24,
+    maxHp: 450,
+    atk: 35,
     counterAtk: 20,
     effect: {
       label: "Bánh rán thần lực",
       scoreMult: 1.1,
       healEveryCombo: 2,
       healAmount: 4,
-      critEveryCombo: 4,
+      critEveryCombo: 2,
       critMult: 1.35,
-      damageReduction: 0.08,
+      damageReduction: 0.25,
       bonusTimeSec: 1.0
     }
   },
@@ -45,8 +45,8 @@ window.CHARACTERS = [
     shortName: "Meliodas",
     img: "https://freepngimg.com/thumb/anime/111028-meliodas-free-hd-image.png",
     battleImg: "https://i.postimg.cc/hPgKX3zP/111206-deadly-the-seven-meliodas-sins.png",
-    maxHp: 100,
-    atk: 26,
+    maxHp: 700,
+    atk: 20,
     counterAtk: 21,
     effect: {
       label: "Phản đòn ma thần",
@@ -55,9 +55,9 @@ window.CHARACTERS = [
       scoreMult: 1.05,
       healEveryCombo: 3,
       healAmount: 3,
-      critEveryCombo: 3,
-      critMult: 1.4,
-      damageReduction: 0.1,
+      critEveryCombo: 2,
+      critMult: 2,
+      damageReduction: 0.12,
       bonusTimeSec: 0
     }
   },
@@ -67,8 +67,8 @@ window.CHARACTERS = [
     shortName: "Aizen",
     img: "https://i.pinimg.com/736x/4e/87/eb/4e87eba4870e98df1286b8701c7ef6ed.jpg", // Dán link ảnh Aizen
     battleImg: "https://i.postimg.cc/zv84G6dt/31994ca322af8bba75d3e703e8d95fc9.png",
-    maxHp: 95,
-    atk: 28,
+    maxHp: 100,
+    atk: 70,
     counterAtk: 20,
     effect: {
       label: "Kính hoa thủy nguyệt",
@@ -77,9 +77,9 @@ window.CHARACTERS = [
       scoreMult: 1.12,
       healEveryCombo: 0,
       healAmount: 0,
-      critEveryCombo: 3,
-      critMult: 1.5,
-      damageReduction: 0.08,
+      critEveryCombo: 2,
+      critMult: 2.2,
+      damageReduction: 0.15,
       bonusTimeSec: 1.0
     }
   },
@@ -89,8 +89,8 @@ window.CHARACTERS = [
     shortName: "Luffy",
     img: "https://i.pinimg.com/1200x/21/04/61/210461817ae787181fd62449edd362c2.jpg",
     battleImg: "https://i.postimg.cc/ncwSyXJh/9c5b138d075cd620a151956d43b50c4f.png",
-    maxHp: 110,
-    atk: 23,
+    maxHp: 400,
+    atk: 28,
     counterAtk: 19,
     effect: {
       label: "Cao su siêu bền",
@@ -99,7 +99,7 @@ window.CHARACTERS = [
       scoreMult: 1.05,
       healEveryCombo: 3,
       healAmount: 4,
-      critEveryCombo: 3,
+      critEveryCombo: 2,
       critMult: 1.4,
       damageReduction: 0.12,
       bonusTimeSec: 0
@@ -111,8 +111,8 @@ window.CHARACTERS = [
     shortName: "Goku",
     img: "https://i.pinimg.com/1200x/68/29/2b/68292b3bd159090ad74b0329a62f370b.jpg",
     battleImg: "https://i.postimg.cc/wB5VjvSs/374-3741235-ssj-goku-png-son-goku-ssj-render-transparent.png",
-    maxHp: 100,
-    atk: 27,
+    maxHp: 610,
+    atk: 23,
     counterAtk: 20,
     effect: {
       label: "Bùng nổ Super Saiyan",
@@ -121,9 +121,9 @@ window.CHARACTERS = [
       scoreMult: 1.05,
       healEveryCombo: 3,
       healAmount: 3,
-      critEveryCombo: 3,
+      critEveryCombo: 2,
       critMult: 1.55,
-      damageReduction: 0.06,
+      damageReduction: 0.1,
       bonusTimeSec: 0.5
     }
   },
@@ -133,8 +133,8 @@ window.CHARACTERS = [
     shortName: "Beerus",
     img: "https://www.pngitem.com/pimgs/m/113-1133893_bills-dragon-ball-png-png-download-beerus-dragon.png",
     battleImg: "https://i.postimg.cc/Gt6YQwZP/beerus-11563289576flts8wgzwo.png",
-    maxHp: 95,
-    atk: 30,
+    maxHp: 1000,
+    atk: 14,
     counterAtk: 22,
     effect: {
       label: "Uy quyền Hủy Diệt",
@@ -143,9 +143,9 @@ window.CHARACTERS = [
       scoreMult: 1.08,
       healEveryCombo: 0,
       healAmount: 0,
-      critEveryCombo: 4,
+      critEveryCombo: 2,
       critMult: 1.65,
-      damageReduction: 0.1,
+      damageReduction: 0.2,
       bonusTimeSec: 0
     }
   },
@@ -155,8 +155,8 @@ window.CHARACTERS = [
     shortName: "Saitama",
     img: "https://i.pinimg.com/736x/d0/29/34/d02934fcbc2667e35247416d6e5d1061.jpg",
     battleImg: "https://i.postimg.cc/0ysZRD4v/abfddd99f1af98cf44c75fe026b36baa.png",
-    maxHp: 90,
-    atk: 34,
+    maxHp: 1,
+    atk: 150,
     counterAtk: 22,
     effect: {
       label: "Đòn nghiêm túc",
@@ -164,8 +164,8 @@ window.CHARACTERS = [
       healEveryCombo: 0,
       healAmount: 0,
       critEveryCombo: 4,
-      critMult: 1.75,
-      damageReduction: 0.12,
+      critMult: 5,
+      damageReduction: 0,
       bonusTimeSec: 0
     }
   }
