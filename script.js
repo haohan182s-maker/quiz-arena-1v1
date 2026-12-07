@@ -576,46 +576,56 @@ function onSelect(idx) {
 
   if (idx === currentQuestion.correctIndex) {
     currentCombo += 1;
-if (currentCombo > maxComboInMatch) {
-  maxComboInMatch = currentCombo;
-}
+    if (currentCombo > maxComboInMatch) {
+      maxComboInMatch = currentCombo;
+    }
 
-const timeLeftText = timerText ? parseFloat(timerText.textContent) : 0;
-const remainSec = Number.isFinite(timeLeftText) ? Math.max(0, timeLeftText) : 0;
-const gainedScore = 100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5);
-currentScore += gainedScore;
-    const dmg = selectedA.atk || 25;
-    hpB -= dmg;
+    const timeLeftText = timerText ? parseFloat(timerText.textContent) : 0;
+    const remainSec = Number.isFinite(timeLeftText) ? Math.max(0, timeLeftText) : 0;
+    const rawScore = 100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5);
+
+    const result = typeof triggerAttackEffects === "function"
+      ? triggerAttackEffects({
+          attacker: selectedA,
+          defender: selectedB,
+          combo: currentCombo,
+          baseDmg: selectedA?.atk || 25,
+          baseScore: rawScore
+        })
+      : {
+          dmg: selectedA?.atk || 25,
+          healed: 0,
+          gainedScore: rawScore,
+          isCrit: false,
+          label: ""
+        };
+
+    currentScore += result.gainedScore;
+    hpB = Math.max(0, hpB - result.dmg);
+
+    if (result.healed > 0 && typeof hpA === "number") {
+      const maxHpA = selectedA?.maxHp || 100;
+      hpA = Math.min(maxHpA, hpA + result.healed);
+    }
+
     playAnim(fighterA, "attack-a", 260);
     setTimeout(() => {
       playAnim(fighterB, "hurt-shake", 400);
-      showDamage(dmgBEl, dmg);
+      showDamage(dmgBEl, result.dmg);
       updateHP();
       if (!checkEnd()) {
         turnCount++;
         setTimeout(renderQuestion, 700);
       }
     }, 150);
-    logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${dmg} sát thương!`;
-  } 
-  const result = triggerAttackEffects({
-  attacker: currentFighterA,     // nhân vật phe A đang đấu
-  defender: currentFighterB,     // nhân vật phe B đang đấu
-  combo: currentCombo,           // biến đếm combo hiện tại
-  baseDmg: currentFighterA?.atk,
-  baseScore: 10
-});
 
-// Áp dụng kết quả vào máu & điểm của game
-hpB = Math.max(0, hpB - result.dmg);
-if (result.healed > 0) {
-  hpA = Math.min(maxHpA, hpA + result.healed);
-}
-score += result.gainedScore;else {
-    // Bên trong nhánh TRẢ LỜI SAI hoặc HẾT GIỜ (onTimeout):
-currentCombo = 0;
+    const critTag = result.isCrit ? " [CHÍ MẠNG!]" : "";
+    const healTag = result.healed > 0 ? ` (+${result.healed} HP)` : "";
+    logEl.textContent = `Chuẩn! ${selectedA.shortName} gây ${result.dmg} sát thương${critTag}${healTag}!`;
+  } else {
+    currentCombo = 0;
     const dmg = selectedB.counterAtk || 20;
-    hpA -= dmg;
+    hpA = Math.max(0, hpA - dmg);
     playAnim(fighterB, "attack-b", 260);
     setTimeout(() => {
       playAnim(fighterA, "hurt-shake", 400);
@@ -630,7 +640,6 @@ currentCombo = 0;
     logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} phản đòn (-${dmg} HP)!`;
   }
 }
-
 function startSelectedBattle() {
   scurrentScore = 0;
 currentCombo = 0;
