@@ -1,3 +1,8 @@
+let currentScore = 0;
+let currentCombo = 0;
+let enemyCombo = 0;
+let maxComboInMatch = 0;
+let scoreSavedThisMatch = false;
 function executeStrike({
   attacker,
   defender,
@@ -1462,11 +1467,11 @@ function escapeHtml(str = "") {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
-let currentScore = 0;
-let currentCombo = 0;
-let maxComboInMatch = 0;
-let scoreSavedThisMatch = false;
-let lastMatchWon = false;
+currentScore = 0;
+currentCombo = 0;
+enemyCombo = 0;
+maxComboInMatch = 0;
+scoreSavedThisMatch = false;
 // Đặt ở nhánh TRẢ LỜI ĐÚNG:
 
 function finishMatch(won, titleText, subText) {
