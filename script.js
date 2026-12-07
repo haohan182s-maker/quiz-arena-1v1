@@ -1267,3 +1267,101 @@ window.triggerAttackEffects = triggerAttackEffects;
 
   return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
 }
+const FX_TIMERS = { target: null, self: null };
+
+function ensureFxElements() {
+  const host =
+    document.querySelector(".fighters-stage") ||
+    document.querySelector(".arena") ||
+    document.body;
+
+  if (host && getComputedStyle(host).position === "static") {
+    host.style.position = "relative";
+  }
+
+  let targetEl = document.getElementById("fx-target-img");
+  if (!targetEl && host) {
+    targetEl = document.createElement("img");
+    targetEl.id = "fx-target-img";
+    targetEl.className = "fx-layer";
+    targetEl.alt = "";
+    host.appendChild(targetEl);
+  }
+
+  let selfEl = document.getElementById("fx-self-img");
+  if (!selfEl && host) {
+    selfEl = document.createElement("img");
+    selfEl.id = "fx-self-img";
+    selfEl.className = "fx-layer fx-layer--self";
+    selfEl.alt = "";
+    host.appendChild(selfEl);
+  }
+
+  return { targetEl, selfEl };
+}
+
+function getFighterEffectImg(fighter, type = "hit") {
+  const eff = fighter?.effect || {};
+  const shared = window.EFFECT_ASSETS || {};
+
+  if (type === "crit") {
+    return eff.critImg || eff.effectImg || shared.crit || shared.hit || "";
+  }
+  if (type === "heal") {
+    return eff.healImg || shared.heal || "";
+  }
+  return eff.effectImg || eff.hitImg || shared.hit || "";
+}
+
+function playFxOnSlot(slotKey, imgUrl, durationMs = 600) {
+  if (!imgUrl) return;
+  const { targetEl, selfEl } = ensureFxElements();
+  const el = slotKey === "self" ? selfEl : targetEl;
+  if (!el) return;
+
+  clearTimeout(FX_TIMERS[slotKey]);
+  el.classList.remove("is-show");
+  void el.offsetWidth;
+  el.src = imgUrl;
+  el.classList.add("is-show");
+
+  FX_TIMERS[slotKey] = setTimeout(() => {
+    el.classList.remove("is-show");
+  }, durationMs);
+}
+
+function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, baseScore = 10 }) {
+  const atkEff = attacker?.effect || {};
+  const defEff = defender?.effect || {};
+
+  const rawAtk = Number(baseDmg ?? attacker?.atk ?? 20);
+  const critEvery = Number(atkEff.critEveryCombo ?? 0);
+  const critMult = Number(atkEff.critMult ?? 1.4);
+  const isCrit = critEvery > 0 && combo > 0 && combo % critEvery === 0;
+
+  let dmg = isCrit ? rawAtk * critMult : rawAtk;
+  const reduction = Math.min(0.8, Math.max(0, Number(defEff.damageReduction ?? 0)));
+  dmg = Math.max(1, Math.round(dmg * (1 - reduction)));
+
+  const healEvery = Number(atkEff.healEveryCombo ?? 0);
+  const healAmount = Number(atkEff.healAmount ?? 0);
+  const healed = healEvery > 0 && combo > 0 && combo % healEvery === 0 ? healAmount : 0;
+
+  const scoreMult = Number(atkEff.scoreMult ?? 1);
+  const gainedScore = Math.max(1, Math.round(baseScore * (Number.isFinite(scoreMult) ? scoreMult : 1)));
+
+  const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
+  playFxOnSlot("target", attackImg, isCrit ? 750 : 550);
+
+  if (healed > 0) {
+    const healImg = getFighterEffectImg(attacker, "heal");
+    playFxOnSlot("self", healImg, 650);
+  }
+
+  return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
+}
+
+window.ensureFxElements = ensureFxElements;
+window.getFighterEffectImg = getFighterEffectImg;
+window.playFxOnSlot = playFxOnSlot;
+window.triggerAttackEffects = triggerAttackEffects;
