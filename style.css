@@ -187,7 +187,7 @@ body {
   pointer-events: none;
   z-index: 50;
   background: transparent;
-  transition: opacity 0.12s ease, transform 0.22s ease;
+  transition: opacity 0.5s ease, transform 0.5s ease;
 }
 
 .fx-layer--self {
@@ -650,7 +650,7 @@ body {
   pointer-events: none;
   z-index: 50;
   background: transparent;
-  transition: opacity 0.12s ease, transform 0.22s ease;
+  transition: opacity 0.5s ease, transform 0.5s ease;
 }
 
 .fx-layer--self {
@@ -680,4 +680,14 @@ body {
   color: #0f172a;
   border-color: #fde047;
   transform: scale(1.03);
+}
+.fx-layer.fx-layer--crit {
+  width: calc(var(--fx-size, 140px) * 2);
+  height: calc(var(--fx-size, 140px) * 2);
+  max-width: none;
+  max-height: none;
+}
+
+.fx-layer.fx-layer--crit.is-show {
+  transform: translate(-50%, -50%) scale(2);
 }

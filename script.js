@@ -502,50 +502,6 @@ let isLocked = true; // Chờ chọn nhân vật xong mới mở khóa
 const selectScreen = document.getElementById("char-select-screen");
 const pickAList = document.getElementById("pick-a-list");
 const pickBList = document.getElementById("pick-b-list");
-function safeEnterBattle(e) {
-  if (e) e.preventDefault();
-
-  try {
-    if (typeof stopTimer === "function") stopTimer();
-    isPaused = false;
-    isLocked = false;
-    turnCount = 0;
-
-    const maxHpA = (selectedA && selectedA.maxHp) || 100;
-    const maxHpB = (selectedB && selectedB.maxHp) || 100;
-    hpA = maxHpA;
-    hpB = maxHpB;
-
-    if (typeof applySelectedCharacters === "function") applySelectedCharacters();
-    if (typeof updateHP === "function") updateHP();
-
-    const overlay = document.getElementById("winner-overlay");
-    const picker = document.getElementById("char-select-screen");
-    if (overlay) overlay.classList.add("hidden");
-    if (picker) picker.classList.add("hidden");
-
-    if (logEl && selectedA && selectedB) {
-      logEl.textContent = `${selectedA.shortName} (${maxHpA} HP) vs ${selectedB.shortName} (${maxHpB} HP) — Bắt đầu!`;
-    }
-
-    if (typeof bgm !== "undefined" && bgm && typeof bgm.start === "function") {
-      bgm.start();
-    }
-
-    if (typeof renderQuestion === "function") {
-      renderQuestion();
-    }
-  } catch (err) {
-    console.error("Lỗi khi vào đấu trường:", err);
-    if (logEl) logEl.textContent = "Có lỗi script: " + err.message;
-  }
-}
-
-const btnStartArena = document.getElementById("start-battle-btn");
-if (btnStartArena) {
-  btnStartArena.onclick = safeEnterBattle;
-}
-
 const hpAText = document.getElementById("hp-a-text");
 const hpBText = document.getElementById("hp-b-text");
 const hpABar = document.getElementById("hp-a-bar");
@@ -571,7 +527,81 @@ const imgA = fighterA ? fighterA.querySelector(".char-img") : null;
 const imgB = fighterB ? fighterB.querySelector(".char-img") : null;
 const nameTagA = fighterA ? fighterA.querySelector(".name-tag") : null;
 const nameTagB = fighterB ? fighterB.querySelector(".name-tag") : null;
+document.addEventListener("DOMContentLoaded", () => {
+  const btnStart = document.getElementById("start-battle-btn");
+  if (btnStart) {
+    btnStart.addEventListener("click", safeEnterBattle);
+  }
 
+  // Nếu có nút "Đấu lại cặp này" riêng thì tìm và gắn luôn
+  document.querySelectorAll("button").forEach((btn) => {
+    const label = (btn.textContent || "").trim().toLowerCase();
+    if (label.includes("đấu lại") && btn.id !== "start-battle-btn") {
+      btn.addEventListener("click", safeEnterBattle);
+    }
+  });
+});
+function safeEnterBattle(e) {
+  if (e) e.preventDefault();
+
+  try {
+    if (typeof stopTimer === "function") stopTimer();
+    if (typeof clearAllFx === "function") clearAllFx();
+
+    if (typeof currentScore !== "undefined") currentScore = 0;
+    if (typeof currentCombo !== "undefined") currentCombo = 0;
+    if (typeof maxComboInMatch !== "undefined") maxComboInMatch = 0;
+    if (typeof enemyCombo !== "undefined") enemyCombo = 0;
+    if (typeof isMatchEnded !== "undefined") isMatchEnded = false;
+
+    if (typeof updateScoreUI === "function") updateScoreUI();
+
+    if (typeof preloadFighterEffects === "function") {
+      if (selectedA) preloadFighterEffects(selectedA);
+      if (selectedB) preloadFighterEffects(selectedB);
+    }
+
+    isPaused = false;
+    isLocked = false;
+    turnCount = 0;
+
+    const maxHpA = (selectedA && selectedA.maxHp) || 100;
+    const maxHpB = (selectedB && selectedB.maxHp) || 100;
+    hpA = maxHpA;
+    hpB = maxHpB;
+
+    if (typeof applySelectedCharacters === "function") applySelectedCharacters();
+
+    hpA = maxHpA;
+    hpB = maxHpB;
+
+    if (typeof updateHP === "function") updateHP();
+    if (typeof setDisabled === "function") setDisabled(false);
+
+    const overlay = document.getElementById("winner-overlay");
+    const picker = document.getElementById("char-select-screen");
+    if (overlay) overlay.classList.add("hidden");
+    if (picker) picker.classList.add("hidden");
+
+    if (logEl && selectedA && selectedB) {
+      logEl.textContent = `${selectedA.shortName} (${maxHpA} HP) vs ${selectedB.shortName} (${maxHpB} HP) — Bắt đầu!`;
+    }
+
+    if (typeof bgm !== "undefined" && bgm && typeof bgm.start === "function") {
+      bgm.start();
+    }
+
+    if (typeof renderQuestion === "function") {
+      renderQuestion();
+    }
+  } catch (err) {
+    console.error("Lỗi khi vào đấu trường:", err);
+    const errLog = typeof logEl !== "undefined" && logEl
+      ? logEl
+      : document.getElementById("status-log");
+    if (errLog) errLog.textContent = "Có lỗi script: " + err.message;
+  }
+}
 function renderPickerButtons() {
   if (!pickAList || !pickBList) return;
   pickAList.innerHTML = "";
@@ -665,7 +695,7 @@ function gcd(a, b) {
   let x = Math.abs(a);
   let y = Math.abs(b);
   while (y !== 0) {
-    const t = y;
+    const t = y;sition
     y = x % y;
     x = t;
   }
@@ -1269,8 +1299,13 @@ function showWinner(title, sub) {
   if (winnerOverlay) winnerOverlay.classList.remove("hidden");
 }
 
+let isMatchEnded = false;
+
 function checkEnd() {
+  if (isMatchEnded) return true;
+
   if (hpB <= 0) {
+    isMatchEnded = true;
     stopTimer();
     if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
       bgm.stop();
@@ -1287,6 +1322,7 @@ function checkEnd() {
   }
 
   if (hpA <= 0) {
+    isMatchEnded = true;
     stopTimer();
     if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
       bgm.stop();
@@ -1303,6 +1339,31 @@ function checkEnd() {
   }
 
   return false;
+}
+function resetMatchStats() {
+  stopTimer();
+  if (typeof clearAllFx === "function") {
+    clearAllFx();
+  }
+
+  currentScore = 0;
+  currentCombo = 0;
+  maxComboInMatch = 0;
+  enemyCombo = 0;
+  turnCount = 1;
+  isLocked = false;
+
+  const maxHpA = selectedA?.maxHp || 100;
+  const maxHpB = selectedB?.maxHp || 100;
+  hpA = maxHpA;
+  hpB = maxHpB;
+
+  if (typeof updateHP === "function") {
+    updateHP();
+  }
+  if (typeof updateScoreUI === "function") {
+    updateScoreUI();
+  }
 }
 function startTimer() {
   stopTimer();
@@ -1349,6 +1410,21 @@ function renderQuestion() {
 
   startTimer(QUESTION_TIME_MS);
 }
+window.BATTLE_TIMERS = window.BATTLE_TIMERS || {
+  scoreTick: null,
+  autoTurn: null,
+  nextQuestion: null
+};
+function clearAllBattleLoops() {
+  if (typeof stopTimer === "function") stopTimer();
+  if (typeof clearAllFx === "function") clearAllFx();
+
+  Object.keys(window.BATTLE_TIMERS).forEach((key) => {
+    clearInterval(window.BATTLE_TIMERS[key]);
+    clearTimeout(window.BATTLE_TIMERS[key]);
+    window.BATTLE_TIMERS[key] = null;
+  });
+}
 function resetGame() {
   stopTimer();
   isPaused = false;
@@ -1365,7 +1441,8 @@ function resetGame() {
 
   applySelectedCharacters();
   updateHP();
-
+if (selectedA) preloadFighterEffects(selectedA);
+if (selectedB) preloadFighterEffects(selectedB);
   if (winnerOverlay) winnerOverlay.classList.add("hidden");
   if (selectScreen) selectScreen.classList.add("hidden");
   if (logEl) {
@@ -1431,7 +1508,7 @@ function togglePause() {
     if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
       bgm.stop();
     }
-    if (typeof setDisabled === "function") setDisabled(true);
+    if (typeof setDisabled === "function") setDisabled(true);et
 
     if (btn) {
       btn.textContent = "▶ Tiếp tục";
@@ -1459,7 +1536,24 @@ function togglePause() {
 
 window.togglePause = togglePause;
 const LEADERBOARD_KEY = "math_arena_1v1_leaderboard_v1";
+function resetBattleStateForRematch() {
+  clearAllBattleLoops();
 
+  // Reset chỉ số trận đấu (tên biến khớp với code của bạn)
+  if (typeof currentScore !== "undefined") currentScore = 0;
+  if (typeof score !== "undefined") score = 0;
+  if (typeof currentCombo !== "undefined") currentCombo = 0;
+  if (typeof maxCombo !== "undefined") maxCombo = 0;
+  if (typeof isLocked !== "undefined") isLocked = false;
+  if (typeof isGameOver !== "undefined") isGameOver = false;
+
+  // Khôi phục HP 2 đấu sĩ
+  if (selectedA && fighterA) fighterA.hp = fighterA.maxHp ?? selectedA.maxHp;
+  if (selectedB && fighterB) fighterB.hp = fighterB.maxHp ?? selectedB.maxHp;
+
+  if (typeof updateHpUI === "function") updateHpUI();
+  if (typeof updateScoreUI === "function") updateScoreUI();
+}
 function loadLeaderboard() {
   try {
     const raw = localStorage.getItem(LEADERBOARD_KEY);
@@ -1741,7 +1835,7 @@ async function handleSaveScore() {
   }
 }
 
-const FX_TIMERS = { target: null, self: null };
+window.FX_TIMERS = window.FX_TIMERS || { target: null, self: null };
 
 function ensureFxElements() {
   const host =
@@ -1787,27 +1881,90 @@ function getFighterEffectImg(fighter, type = "hit") {
   return eff.effectImg || eff.hitImg || shared.hit || "";
 }
 
-function playFxOnSlot(slotKey, imgUrl, durationMs = 550, side = "a") {
-  if (!imgUrl) return;
+function clearAllFx() {
+  clearTimeout(window.FX_TIMERS.target);
+  clearTimeout(window.FX_TIMERS.self);
+  window.FX_TIMERS.target = null;
+  window.FX_TIMERS.self = null;
+
   const { targetEl, selfEl } = ensureFxElements();
-  const el = slotKey === "self" ? selfEl : targetEl;
-  if (!el) return;
-
-  clearTimeout(FX_TIMERS[slotKey]);
-  el.classList.remove("is-show", "fx-fly-a", "fx-fly-b");
-  void el.offsetWidth;
-  el.src = imgUrl;
-
-  if (slotKey === "target") {
-    el.classList.add(side === "b" ? "fx-fly-b" : "fx-fly-a");
-  }
-  el.classList.add("is-show");
-
-  FX_TIMERS[slotKey] = setTimeout(() => {
+  [targetEl, selfEl].forEach((el) => {
+    if (!el) return;
     el.classList.remove("is-show", "fx-fly-a", "fx-fly-b");
-  }, durationMs);
+  });
 }
 
+function preloadFighterEffects(fighter) {
+  const eff = fighter?.effect || {};
+  const shared = window.EFFECT_ASSETS || {};
+  const urls = [
+    eff.effectImg,
+    eff.hitImg,
+    eff.critImg,
+    eff.healImg,
+    shared.hit,
+    shared.crit,
+    shared.heal
+  ].filter((u) => typeof u === "string" && u.trim() !== "");
+
+  urls.forEach((url) => {
+    const img = new Image();
+    img.src = url.trim();
+  });
+}
+
+function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = false) {
+  const host =
+    document.querySelector(".fighters-stage") ||
+    document.querySelector(".arena") ||
+    document.body;
+  if (!host) return;
+
+  if (getComputedStyle(host).position === "static") {
+    host.style.position = "relative";
+  }
+
+  const slotId = slotKey === "self" ? "fx-self-img" : "fx-target-img";
+  const extraCls = slotKey === "self" ? "fx-layer--self" : "";
+
+  clearTimeout(window.FX_TIMERS[slotKey]);
+
+  const oldEl = document.getElementById(slotId);
+  if (oldEl) oldEl.remove();
+
+  if (!imgUrl) return;
+
+  const freshEl = document.createElement("img");
+  freshEl.id = slotId;
+  freshEl.className = `fx-layer ${extraCls} ${isCrit ? "fx-layer--crit" : ""}`.trim();
+  freshEl.alt = "";
+  freshEl.src = imgUrl;
+
+  if (slotKey === "target") {
+    freshEl.classList.add(side === "b" ? "fx-fly-b" : "fx-fly-a");
+  }
+
+  host.appendChild(freshEl);
+
+  const showNow = () => {
+    requestAnimationFrame(() => {
+      freshEl.classList.add("is-show");
+    });
+  };
+
+  if (typeof freshEl.decode === "function") {
+    freshEl.decode().then(showNow).catch(showNow);
+  } else {
+    freshEl.onload = showNow;
+    freshEl.onerror = showNow;
+  }
+
+  window.FX_TIMERS[slotKey] = setTimeout(() => {
+    freshEl.classList.remove("is-show", "fx-fly-a", "fx-fly-b", "fx-layer--crit");
+    freshEl.remove();
+  }, durationMs);
+}
+window.preloadFighterEffects = preloadFighterEffects;
 function triggerAttackEffects({
   attacker,
   defender,
@@ -1839,17 +1996,19 @@ function triggerAttackEffects({
   );
 
   const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
-  playFxOnSlot("target", attackImg, isCrit ? 650 : 500, side);
+const hitDurationMs = isCrit ? 1200 : 950;
+playFxOnSlot("target", attackImg, hitDurationMs, side, isCrit);
 
-  if (healed > 0) {
-    const healImg = getFighterEffectImg(attacker, "heal");
-    playFxOnSlot("self", healImg, 600, side);
-  }
+if (healed > 0) {
+  const healImg = getFighterEffectImg(attacker, "heal");
+  playFxOnSlot("self", healImg, 900, side, false);
+}
 
   return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
 }
 
 window.ensureFxElements = ensureFxElements;
 window.getFighterEffectImg = getFighterEffectImg;
+window.clearAllFx = clearAllFx;
 window.playFxOnSlot = playFxOnSlot;
 window.triggerAttackEffects = triggerAttackEffects;
