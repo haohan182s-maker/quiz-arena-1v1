@@ -324,10 +324,10 @@ window.sfx = sfx;
 
 const bgm = (() => {
   const TRACK_LIST = [
-  "./assets/audio/bgm-battle.mp3"
-  // Thêm bài khác cùng thư mục assets/audio:
-  // "./assets/audio/ten-bai-nhac-2.mp3",
-  // "./assets/audio/ten-bai-nhac-3.mp3"
+  "./bgm-battle.mp3"
+  // Khi tải thêm bài khác vào cùng thư mục assets, thêm tiếp vào đây:
+  // "./ten-bai-nhac-2.mp3",
+  // "./ten-bai-nhac-3.mp3"
 ];
 
   let audio = null;
