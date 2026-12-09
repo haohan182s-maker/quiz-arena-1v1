@@ -695,7 +695,7 @@ function gcd(a, b) {
   let x = Math.abs(a);
   let y = Math.abs(b);
   while (y !== 0) {
-    const t = y;sition
+    const t = y;
     y = x % y;
     x = t;
   }
@@ -1499,16 +1499,23 @@ function getCharVisualSrc(char) {
 }
 function togglePause() {
   if (typeof isLocked !== "undefined" && isLocked) return;
+  if (typeof isMatchEnded !== "undefined" && isMatchEnded) return;
 
   const btn = document.getElementById("pause-btn");
 
   if (!isPaused) {
     isPaused = true;
+
+    // Lưu thời gian còn lại nếu có biến/hàm hỗ trợ
+    if (typeof remainingMs === "number" && typeof pausedRemainingMs !== "undefined") {
+      pausedRemainingMs = Math.max(0, remainingMs);
+    }
+
     if (typeof stopTimer === "function") stopTimer();
     if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
       bgm.stop();
     }
-    if (typeof setDisabled === "function") setDisabled(true);et
+    if (typeof setDisabled === "function") setDisabled(true);
 
     if (btn) {
       btn.textContent = "▶ Tiếp tục";
@@ -1523,7 +1530,13 @@ function togglePause() {
     }
     if (logEl) logEl.textContent = "Tiếp tục chiến đấu!";
     if (typeof startTimer === "function") {
-      startTimer(typeof pausedRemainingMs === "number" && pausedRemainingMs > 0 ? pausedRemainingMs : QUESTION_TIME_MS);
+      const resumeMs =
+        typeof pausedRemainingMs === "number" && pausedRemainingMs > 0
+          ? pausedRemainingMs
+          : typeof QUESTION_TIME_MS !== "undefined"
+          ? QUESTION_TIME_MS
+          : 15000;
+      startTimer(resumeMs);
     }
 
     const activeBtn = document.getElementById("pause-btn");
@@ -1533,7 +1546,6 @@ function togglePause() {
     }
   }
 }
-
 window.togglePause = togglePause;
 const LEADERBOARD_KEY = "math_arena_1v1_leaderboard_v1";
 function resetBattleStateForRematch() {
