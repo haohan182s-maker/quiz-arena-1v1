@@ -3,6 +3,7 @@ window.CHARACTERS = [
     id: "nobita",
     name: "Nobita",
     shortName: "Nobita",
+    rarity: "R",        
     img: "https://cdna.artstation.com/p/assets/images/images/059/854/746/large/escape-all-002.jpg?1677270490",
     battleImg: "https://i.postimg.cc/W1xs5Yy6/dfvnqh4-22dbca51-cbd5-452a-9f4d-f229b6b577be.png",
     maxHp: 240,
@@ -23,6 +24,7 @@ window.CHARACTERS = [
     id: "doraemon",
     name: "Doraemon",
     shortName: "Doraemon",
+    rarity: "R", 
     img: "https://i.pinimg.com/736x/83/db/b8/83dbb827c5416b02c12b1aa30de233cd.jpg",
     battleImg: "https://i.postimg.cc/vTKKGkfx/hinh-anh-doremon-an-banh-033147221.png",
     maxHp: 270,
@@ -43,6 +45,7 @@ window.CHARACTERS = [
     id: "meliodas",
     name: "Meliodas",
     shortName: "Meliodas",
+    rarity: "SR",
     img: "https://freepngimg.com/thumb/anime/111028-meliodas-free-hd-image.png",
     battleImg: "https://i.postimg.cc/hPgKX3zP/111206-deadly-the-seven-meliodas-sins.png",
     maxHp: 340,
@@ -65,6 +68,7 @@ window.CHARACTERS = [
     id: "aizen",
     name: "Aizen",
     shortName: "Aizen",
+    rarity: "SR",
     img: "https://i.pinimg.com/736x/4e/87/eb/4e87eba4870e98df1286b8701c7ef6ed.jpg",
     battleImg: "https://i.postimg.cc/zv84G6dt/31994ca322af8bba75d3e703e8d95fc9.png",
     maxHp: 180,
@@ -87,6 +91,7 @@ window.CHARACTERS = [
     id: "luffy",
     name: "Luffy",
     shortName: "Luffy",
+    rarity: "SR", 
     img: "https://i.pinimg.com/1200x/21/04/61/210461817ae787181fd62449edd362c2.jpg",
     battleImg: "https://i.postimg.cc/ncwSyXJh/9c5b138d075cd620a151956d43b50c4f.png",
     maxHp: 330,
@@ -109,6 +114,7 @@ window.CHARACTERS = [
     id: "goku",
     name: "Goku",
     shortName: "Goku",
+    rarity: "SR",
     img: "https://i.pinimg.com/1200x/68/29/2b/68292b3bd159090ad74b0329a62f370b.jpg",
     battleImg: "https://i.postimg.cc/wB5VjvSs/374-3741235-ssj-goku-png-son-goku-ssj-render-transparent.png",
     maxHp: 300,
@@ -131,6 +137,7 @@ window.CHARACTERS = [
     id: "beerus",
     name: "Beerus",
     shortName: "Beerus",
+    rarity: "SSR", 
     img: "https://www.pngitem.com/pimgs/m/113-1133893_bills-dragon-ball-png-png-download-beerus-dragon.png",
     battleImg: "https://i.postimg.cc/Gt6YQwZP/beerus-11563289576flts8wgzwo.png",
     maxHp: 420,
@@ -153,6 +160,7 @@ window.CHARACTERS = [
     id: "saitama",
     name: "Saitama",
     shortName: "Saitama",
+    rarity: "SSR", 
     img: "https://i.pinimg.com/736x/d0/29/34/d02934fcbc2667e35247416d6e5d1061.jpg",
     battleImg: "https://i.postimg.cc/0ysZRD4v/abfddd99f1af98cf44c75fe026b36baa.png",
     maxHp: 1,
@@ -168,7 +176,28 @@ window.CHARACTERS = [
       damageReduction: 0,
       bonusTimeSec: 0
     }
+  },
+  {
+  id: "gojo",
+  name: "Gojo",
+  shortName: "Gojo",
+  rarity: "SSR",
+  img: "...",
+  battleImg: "...",
+  maxHp: 310,
+  atk: 42,
+  counterAtk: 24,
+  effect: {
+    label: "Vô lượng không xứ",
+    scoreMult: 1.2,
+    healEveryCombo: 3,
+    healAmount: 40,
+    critEveryCombo: 2,
+    critMult: 1.8,
+    damageReduction: 0.15,
+    bonusTimeSec: 0.5
   }
+}
 ];
 
 window.EFFECT_ASSETS = {
@@ -176,3 +205,22 @@ window.EFFECT_ASSETS = {
   crit: "https://static.vecteezy.com/system/resources/thumbnails/027/386/537/small_2x/collision-emoji-icon-symbol-free-png.png",
   heal: "https://i.postimg.cc/LXRSNHfz/stock-vector-healing-flat-illustration-symbol-and-icon-healing-effect-for-your-games-for-your-art-or.png"
 };
+(function preloadCharacterAssets() {
+  if (!Array.isArray(window.CHARACTERS)) return;
+
+  const urls = new Set();
+  window.CHARACTERS.forEach((c) => {
+    [c.img, c.battleImg].forEach((raw) => {
+      const s = String(raw || "").trim();
+      if (s && s !== "..." && !s.startsWith("...") && !s.includes("${")) {
+        urls.add(s);
+      }
+    });
+  });
+
+  urls.forEach((url) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+  });
+})();

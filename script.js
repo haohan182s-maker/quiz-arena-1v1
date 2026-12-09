@@ -65,7 +65,7 @@ function executeStrike({
   playAnim(atkEl, atkCls, 260);
   setTimeout(() => {
     playAnim(defEl, "hurt-shake", 400);
-    showDamage(dmgBEl, result.dmg, result.isCrit);
+    showDamage(dmgEl, result.dmg, result.isCrit);
     updateHP();
     if (!checkEnd()) {
       turnCount++;
@@ -75,19 +75,44 @@ function executeStrike({
 
   return result;
 }
+const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+let sharedAudioCtx = null;
+let audioUserUnlocked = false;
+
+function getUnlockedAudioContext() {
+  if (!AudioCtxClass || !audioUserUnlocked) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new AudioCtxClass();
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+function unlockGameAudio() {
+  audioUserUnlocked = true;
+  const ctx = getUnlockedAudioContext();
+  if (ctx && ctx.state === "suspended") {
+    ctx.resume().catch(() => {});
+  }
+  if (typeof bgm !== "undefined" && bgm && typeof bgm.onUserGesture === "function") {
+    bgm.onUserGesture();
+  }
+}
+
+["pointerdown", "keydown", "touchstart"].forEach((evtName) => {
+  window.addEventListener(evtName, unlockGameAudio, { passive: true });
+});
+
 const sfx = (() => {
-  let ctx = null;
   let muted = false;
 
   function ensureCtx() {
-    if (!ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) ctx = new AudioCtx();
-    }
-    if (ctx && ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
-    return ctx;
+    if (muted || !audioUserUnlocked) return null;
+    const c = getUnlockedAudioContext();
+    if (!c || c.state !== "running") return null;
+    return c;
   }
 
   function envTone({
@@ -99,7 +124,7 @@ const sfx = (() => {
     delay = 0
   }) {
     const c = ensureCtx();
-    if (!c || muted) return;
+    if (!c) return;
 
     const start = c.currentTime + delay;
     const stop = start + duration;
@@ -126,7 +151,7 @@ const sfx = (() => {
 
   function noiseBurst({ duration = 0.12, gainPeak = 0.09, filterFreq = 1400, delay = 0 }) {
     const c = ensureCtx();
-    if (!c || muted) return;
+    if (!c) return;
 
     const sampleCount = Math.max(1, Math.floor(c.sampleRate * duration));
     const buffer = c.createBuffer(1, sampleCount, c.sampleRate);
@@ -157,31 +182,45 @@ const sfx = (() => {
     src.stop(start + duration + 0.02);
   }
 
-  // Tiếng chưởng / đòn đánh trúng
+ // Tiếng chưởng / đòn đánh trúng (có punch trầm + lực va chạm chắc hơn)
   function hit(charId = "") {
     const pitchMap = {
-      nobita: 1.08,
-      doraemon: 1.15,
-      meliodas: 0.92,
-      aizen: 1.22,
-      luffy: 0.88,
-      goku: 1.0,
-      beerus: 0.82,
-      saitama: 0.72
+      nobita: 1.05,
+      doraemon: 1.1,
+      meliodas: 0.9,
+      aizen: 1.15,
+      luffy: 0.85,
+      goku: 0.96,
+      beerus: 0.8,
+      saitama: 0.7
     };
     const p = pitchMap[charId] || 1;
 
-    noiseBurst({ duration: 0.11, gainPeak: 0.1, filterFreq: 1600 * p });
+    // 1. Cú đấm trầm (thump) tạo lực nặng
     envTone({
-      freq: 260 * p,
-      endFreq: 72 * p,
-      duration: 0.16,
-      type: "sawtooth",
-      gainPeak: 0.13
+      freq: 155 * p,
+      endFreq: 38,
+      duration: 0.18,
+      type: "sine",
+      gainPeak: 2.5
+    });
+
+    // 2. Thân đòn đánh chắc tay
+    envTone({
+      freq: 230 * p,
+      endFreq: 64 * p,
+      duration: 0.15,
+      type: "triangle",
+      gainPeak: 2.5
+    });
+
+    // 3. Tiếng va chạm / chém gió gọn
+    noiseBurst({
+      duration: 0.12,
+      gainPeak: 2.5,
+      filterFreq: 1850 * p
     });
   }
-
-  // Tiếng chí mạng (nổ mạnh + âm cao dồn dập)
   function crit(charId = "") {
     const p = charId === "saitama" || charId === "beerus" ? 0.85 : 1.05;
     noiseBurst({ duration: 0.18, gainPeak: 0.14, filterFreq: 2200 * p });
@@ -190,14 +229,14 @@ const sfx = (() => {
       endFreq: 48 * p,
       duration: 0.24,
       type: "sawtooth",
-      gainPeak: 0.16
+      gainPeak: 3
     });
     envTone({
       freq: 520 * p,
       endFreq: 980 * p,
       duration: 0.14,
       type: "square",
-      gainPeak: 0.09,
+      gainPeak: 3,
       delay: 0.04
     });
     envTone({
@@ -205,12 +244,11 @@ const sfx = (() => {
       endFreq: 1046.5,
       duration: 0.16,
       type: "triangle",
-      gainPeak: 0.11,
+      gainPeak: 3,
       delay: 0.09
     });
   }
 
-  // Tiếng hồi máu (chuỗi nốt sáng, êm)
   function heal() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, idx) => {
@@ -219,32 +257,30 @@ const sfx = (() => {
         endFreq: n * 1.02,
         duration: 0.12,
         type: "sine",
-        gainPeak: 0.1,
+        gainPeak: 2.5,
         delay: idx * 0.055
       });
     });
   }
 
-  // Tiếng bị phản đòn / trả lời sai / hết giờ
   function hurt() {
     envTone({
       freq: 210,
       endFreq: 68,
       duration: 0.2,
       type: "sawtooth",
-      gainPeak: 0.13
+      gainPeak: 3.0
     });
     envTone({
       freq: 145,
       endFreq: 55,
       duration: 0.18,
       type: "triangle",
-      gainPeak: 0.11,
+      gainPeak:3.0,
       delay: 0.06
     });
   }
 
-  // Tiếng kết thúc trận (thắng / thua)
   function end(won = true) {
     if (won) {
       const fanfare = [523.25, 659.25, 783.99, 1046.5];
@@ -285,93 +321,93 @@ const sfx = (() => {
 })();
 
 window.sfx = sfx;
-const FIGHTERS = Array.isArray(window.CHARACTERS) && window.CHARACTERS.length
-  ? window.CHARACTERS
-  : [];
 
-function getFighterById(id) {
-  return FIGHTERS.find((f) => f.id === id) || FIGHTERS[0] || null;
-}
 const bgm = (() => {
-  let ctx = null;
-  let intervalId = null;
-  let step = 0;
+  const TRACK_LIST = [
+  "/audio/bgm-battle.mp3"
+  // Khi tải thêm bài khác vào cùng thư mục assets, thêm tiếp vào đây:
+  // "./ten-bai-nhac-2.mp3",
+  // "./ten-bai-nhac-3.mp3"
+];
+
+  let audio = null;
   let enabled = true;
+  let shouldPlay = false;
+  let volume = 0.18;
+  let lastIndex = -1;
 
-  // Bassline & arpeggio nhịp nhanh gây cấn (tần số Hz)
-  const bassNotes = [110, 110, 130.81, 110, 146.83, 146.83, 164.81, 130.81];
-  const leadNotes = [440, 0, 523.25, 587.33, 659.25, 587.33, 523.25, 493.88];
+  function pickRandomTrack() {
+    if (!TRACK_LIST.length) return "";
+    if (TRACK_LIST.length === 1) return TRACK_LIST[0];
 
-  function ensureContext() {
-    if (!ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) ctx = new AudioCtx();
+    let idx = Math.floor(Math.random() * TRACK_LIST.length);
+    if (idx === lastIndex) {
+      idx = (idx + 1) % TRACK_LIST.length;
     }
-    if (ctx && ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
+    lastIndex = idx;
+    return TRACK_LIST[idx];
   }
 
-  function playTone(freq, duration, type, gainVal, slideToFreq = null) {
-    if (!ctx || !enabled || freq <= 0) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (slideToFreq) {
-      osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
+  function ensureAudio() {
+    if (!audio) {
+      audio = new Audio();
+      audio.loop = true;
+      audio.preload = "auto";
+      audio.volume = volume;
     }
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
+    return audio;
   }
 
-  function tick() {
-    if (!ctx || !enabled) return;
-    const idx = step % bassNotes.length;
+  // Gọi mỗi lần bắt đầu/reset trận để đổi bản nhạc ngẫu nhiên mới
+  function start(forceNewTrack = false) {
+    shouldPlay = true;
+    if (!enabled || !TRACK_LIST.length) return;
 
-    // Bass dồn dập
-    playTone(bassNotes[idx], 0.16, "sawtooth", 0.045);
-
-    // Nhịp kick trống trầm mỗi 2 phách
-    if (step % 2 === 0) {
-      playTone(135, 0.12, "sine", 0.09, 42);
+    const el = ensureAudio();
+    if (forceNewTrack || !el.src) {
+      el.src = pickRandomTrack();
+      el.load();
     }
-
-    // Nốt dẫn căng thẳng
-    if (leadNotes[idx] > 0) {
-      playTone(leadNotes[idx], 0.13, "triangle", 0.032);
-    }
-
-    step++;
-  }
-
-  function start() {
-    ensureContext();
-    if (!ctx || intervalId !== null) return;
-    enabled = true;
-    tick();
-    // 165ms mỗi bước -> tiết tấu nhanh, dồn dập
-    intervalId = setInterval(tick, 165);
+    el.volume = volume;
+    el.play().catch(() => {});
   }
 
   function stop() {
-    if (intervalId !== null) {
-      clearInterval(intervalId);
-      intervalId = null;
+    shouldPlay = false;
+    if (audio) {
+      audio.pause();
     }
   }
 
-  return { start, stop };
+  function pause() {
+    if (audio) audio.pause();
+  }
+
+  function resume() {
+    if (shouldPlay && enabled) start(false);
+  }
+
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (audio) audio.volume = volume;
+  }
+
+  function setEnabled(v) {
+    enabled = Boolean(v);
+    if (!enabled) pause();
+    else if (shouldPlay) start(false);
+  }
+
+  function onUserGesture() {
+    if (shouldPlay && enabled) {
+      start(false);
+    }
+  }
+
+  return { start, stop, pause, resume, setVolume, setEnabled, onUserGesture };
 })();
+
+window.bgm = bgm;
 const CHARACTERS = Array.isArray(window.CHARACTERS) ? window.CHARACTERS : [];
 // Danh sách nhân vật — thay link img bằng link ảnh trực tiếp của bạn
 function renderPropSvg(prop, shirtColor) {
@@ -636,39 +672,65 @@ function renderPickerButtons() {
   });
 }
 
-function applySelectedCharacters() {
-  const elA = document.getElementById("char-a-img") || document.querySelector(".player-a .char-img");
-  const elB = document.getElementById("char-b-img") || document.querySelector(".player-b .char-img");
-  const tagA = document.querySelector(".player-a .name-tag");
-  const tagB = document.querySelector(".player-b .name-tag");
+function applyPickedFightersToArena() {
+  const urlParams = new URLSearchParams(window.location.search);
+  let rawA = urlParams.get("a") || urlParams.get("aId");
+  let rawB = urlParams.get("b") || urlParams.get("bId");
+  let diff = urlParams.get("diff") || urlParams.get("difficulty");
 
-  if (elA && selectedA) {
-    elA.onerror = () => {
-      elA.onerror = null;
-      elA.src = getCharVisualSrc(selectedA);
-    };
-    elA.src = selectedA.battleImg || getCharVisualSrc(selectedA);
+  if (!rawA || !rawB || !diff) {
+    try {
+      const picked = JSON.parse(localStorage.getItem("quiz_battle_pick_v1") || "null");
+      if (picked && typeof picked === "object") {
+        rawA = rawA ?? picked.aId ?? picked.fighterA ?? picked.sideA ?? picked.charA ?? picked.playerA ?? picked.a ?? null;
+        rawB = rawB ?? picked.bId ?? picked.fighterB ?? picked.sideB ?? picked.charB ?? picked.playerB ?? picked.b ?? null;
+        diff = diff ?? picked.difficulty ?? null;
+      }
+    } catch (_) {}
   }
 
-  if (elB && selectedB) {
-    elB.onerror = () => {
-      elB.onerror = null;
-      elB.src = getCharVisualSrc(selectedB);
-    };
-    elB.src = selectedB.battleImg || getCharVisualSrc(selectedB);
+  const foundA = findFighterInGame(rawA);
+  const foundB = findFighterInGame(rawB);
+
+  if (foundA) {
+    selectedA = foundA;
+    window.selectedA = foundA;
+    if (typeof maxHpA !== "undefined" && foundA.maxHp) maxHpA = foundA.maxHp;
+    if (typeof hpA !== "undefined" && foundA.maxHp) hpA = foundA.maxHp;
   }
 
-  if (tagA && selectedA) tagA.textContent = selectedA.shortName.toUpperCase();
-  if (tagB && selectedB) tagB.textContent = selectedB.shortName.toUpperCase();
+  if (foundB) {
+    selectedB = foundB;
+    window.selectedB = foundB;
+    if (typeof maxHpB !== "undefined" && foundB.maxHp) maxHpB = foundB.maxHp;
+    if (typeof hpB !== "undefined" && foundB.maxHp) hpB = foundB.maxHp;
+  }
 
-  const labelA = document.getElementById("hp-a-text")?.parentElement;
-  const labelB = document.getElementById("hp-b-text")?.parentElement;
-  if (labelA && selectedA) {
-    labelA.innerHTML = `${selectedA.shortName} (A) — <span id="hp-a-text">${hpA}/${selectedA.maxHp}</span> HP`;
+  if (diff) {
+    if (typeof currentDifficulty !== "undefined") currentDifficulty = diff;
+    window.currentDifficulty = diff;
   }
-  if (labelB && selectedB) {
-    labelB.innerHTML = `${selectedB.shortName} (B) — <span id="hp-b-text">${hpB}/${selectedB.maxHp}</span> HP`;
-  }
+
+  if (typeof renderFighters === "function") renderFighters();
+  if (typeof renderArena === "function") renderArena();
+  if (typeof updateHP === "function") updateHP();
+
+  return Boolean(foundA || foundB);
+}
+
+applyPickedFightersToArena();
+window.addEventListener("DOMContentLoaded", () => {
+  applyPickedFightersToArena();
+  setTimeout(applyPickedFightersToArena, 50);
+});
+
+if (typeof window.resetGame === "function") {
+  const _origResetGameForPick = window.resetGame;
+  window.resetGame = function () {
+    const res = _origResetGameForPick.apply(this, arguments);
+    applyPickedFightersToArena();
+    return res;
+  };
 }
 function openCharacterSelect() {
   stopTimer();
@@ -1129,7 +1191,7 @@ function onTimeout() {
   playAnim(fighterB, "attack-b", 260);
   setTimeout(() => {
     playAnim(fighterA, "hurt-shake", 400);
-    showDamage(dmgBEl, result.dmg, result.isCrit);
+    showDamage(dmgAEl, result.dmg, result.isCrit);
     updateHP();
     if (!checkEnd()) {
       turnCount++;
@@ -1301,6 +1363,8 @@ function showWinner(title, sub) {
 
 let isMatchEnded = false;
 
+let hasRewardedThisMatch = false;
+
 function checkEnd() {
   if (isMatchEnded) return true;
 
@@ -1339,6 +1403,110 @@ function checkEnd() {
   }
 
   return false;
+}
+
+// Nếu bạn đã có sẵn hàm finishMatch(won, title, sub) ở chỗ khác trong script.js,
+// hãy đưa khối `if (!hasRewardedThisMatch) { ... }` vào bên trong hàm finishMatch đó
+// và xóa bản finishMatch trùng lặp để tránh ghi đè.
+function finishMatch(won, title, sub) {
+  const overlay = document.getElementById("winner-overlay");
+  const titleEl = document.getElementById("winner-title");
+  const subEl = document.getElementById("winner-sub");
+
+  if (titleEl && title) titleEl.textContent = title;
+  if (subEl && sub) subEl.textContent = sub;
+  if (overlay) overlay.classList.remove("hidden");
+
+  if (!hasRewardedThisMatch) {
+    hasRewardedThisMatch = true;
+    const currentScore =
+      typeof score === "number" ? score : (typeof window.score === "number" ? window.score : 0);
+    const currentMaxCombo =
+      typeof maxCombo === "number" ? maxCombo :
+      (typeof bestCombo === "number" ? bestCombo :
+      (typeof window.maxCombo === "number" ? window.maxCombo : 0));
+    const currentDiff =
+      typeof currentDifficulty === "string" ? currentDifficulty :
+      (window.currentDifficulty || window.difficulty || "easy");
+
+    rewardGachaAfterMatch(Boolean(won), currentScore, currentMaxCombo, currentDiff);
+  }
+}
+
+function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy") {
+  const GACHA_KEY = "quiz_battle_gacha_v1";
+  try {
+    const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null") || {
+      coins: 250,
+      tickets: 2,
+      unlocked: ["nobita", "doraemon", "luffy"],
+      stars: {}
+    };
+
+    // Thắng +80 Pts, thua vẫn được +35 Pts để tích lũy quay Gacha
+    const basePts = won ? 80 : 35;
+    const scoreBonus = Math.floor(Math.max(0, score) / 25);
+    const comboBonus = Math.max(0, maxCombo) * 10;
+    const diffMult = (difficulty || "").toLowerCase() === "hard" ? 1.5 : 1;
+
+    const earnedPts = Math.round((basePts + scoreBonus + comboBonus) * diffMult);
+    raw.coins = (typeof raw.coins === "number" ? raw.coins : 0) + earnedPts;
+
+    let earnedTicket = false;
+    if ((won && Math.random() < 0.35) || maxCombo >= 5) {
+      raw.tickets = (typeof raw.tickets === "number" ? raw.tickets : 0) + 1;
+      earnedTicket = true;
+    }
+
+    localStorage.setItem(GACHA_KEY, JSON.stringify(raw));
+
+    const statusEl = document.getElementById("score-status");
+    if (statusEl) {
+      statusEl.textContent = `${won ? "Thắng trận" : "Thua trận"}: +${earnedPts} Pts Gacha${
+        earnedTicket ? " và +1 Vé quay!" : "!"
+      } (Tổng: ${raw.coins} Pts)`;
+    }
+
+    return { earnedPts, earnedTicket, totalCoins: raw.coins };
+  } catch (_) {
+    return null;
+  }
+}
+function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy") {
+  const GACHA_KEY = "quiz_battle_gacha_v1";
+  try {
+    const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null") || {
+      coins: 250,
+      tickets: 2,
+      unlocked: ["nobita", "doraemon", "luffy"],
+      stars: {}
+    };
+
+    const basePts = won ? 80 : 30;
+    const scoreBonus = Math.floor(Math.max(0, score) / 25);
+    const comboBonus = Math.max(0, maxCombo) * 10;
+    const diffMult = (difficulty || "").toLowerCase() === "hard" ? 1.5 : 1;
+
+    const earnedPts = Math.round((basePts + scoreBonus + comboBonus) * diffMult);
+    raw.coins = (typeof raw.coins === "number" ? raw.coins : 0) + earnedPts;
+
+    let earnedTicket = false;
+    if ((won && Math.random() < 0.35) || maxCombo >= 5) {
+      raw.tickets = (typeof raw.tickets === "number" ? raw.tickets : 0) + 1;
+      earnedTicket = true;
+    }
+
+    localStorage.setItem(GACHA_KEY, JSON.stringify(raw));
+
+    const statusEl = document.getElementById("score-status");
+    if (statusEl) {
+      statusEl.textContent = `+${earnedPts} Pts Gacha${earnedTicket ? " và +1 Vé quay!" : "!"} (Tổng: ${raw.coins} Pts)`;
+    }
+
+    return { earnedPts, earnedTicket, totalCoins: raw.coins };
+  } catch (_) {
+    return null;
+  }
 }
 function resetMatchStats() {
   stopTimer();
@@ -1426,6 +1594,7 @@ function clearAllBattleLoops() {
   });
 }
 function resetGame() {
+  hasRewardedThisMatch = false
   stopTimer();
   isPaused = false;
   isLocked = false;
@@ -1438,8 +1607,6 @@ function resetGame() {
 
   if (fighterA) fighterA.classList.remove("attack-a", "hurt-shake");
   if (fighterB) fighterB.classList.remove("attack-b", "hurt-shake");
-
-  applySelectedCharacters();
   updateHP();
 if (selectedA) preloadFighterEffects(selectedA);
 if (selectedB) preloadFighterEffects(selectedB);
@@ -2024,3 +2191,237 @@ window.getFighterEffectImg = getFighterEffectImg;
 window.clearAllFx = clearAllFx;
 window.playFxOnSlot = playFxOnSlot;
 window.triggerAttackEffects = triggerAttackEffects;
+(function ensureMatchPtsReward() {
+  const GACHA_KEY = "quiz_battle_gacha_v1";
+  let rewardedMatchToken = null;
+  let matchCounter = 1;
+
+  function getCurrentMatchToken() {
+    return `${matchCounter}`;
+  }
+
+  function rewardPtsOnce(wonOverride = null) {
+    const token = getCurrentMatchToken();
+    if (rewardedMatchToken === token) return;
+    rewardedMatchToken = token;
+
+    const titleText = (document.getElementById("winner-title")?.textContent || "").toUpperCase();
+    const won =
+      typeof wonOverride === "boolean"
+        ? wonOverride
+        : !(titleText.includes("THUA") || titleText.includes("THẤT BẠI"));
+
+    const sc =
+      typeof currentScore === "number" ? currentScore :
+      typeof score === "number" ? score :
+      typeof window.score === "number" ? window.score : 0;
+
+    const cb =
+      typeof maxComboInMatch === "number" ? maxComboInMatch :
+      typeof maxCombo === "number" ? maxCombo :
+      typeof bestCombo === "number" ? bestCombo : 0;
+
+    const diff =
+      typeof currentDifficulty === "string" ? currentDifficulty :
+      (window.currentDifficulty || window.difficulty || "easy");
+
+    try {
+      const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null") || {
+        coins: 250,
+        tickets: 2,
+        unlocked: ["nobita", "doraemon", "luffy"],
+        stars: {}
+      };
+
+      const basePts = won ? 80 : 35;
+      const scoreBonus = Math.floor(Math.max(0, sc) / 25);
+      const comboBonus = Math.max(0, cb) * 10;
+      const diffMult = String(diff).toLowerCase() === "hard" ? 1.5 : 1;
+      const earnedPts = Math.round((basePts + scoreBonus + comboBonus) * diffMult);
+
+      raw.coins = (Number(raw.coins) || 0) + earnedPts;
+
+      let earnedTicket = false;
+      if ((won && Math.random() < 0.35) || cb >= 5) {
+        raw.tickets = (Number(raw.tickets) || 0) + 1;
+        earnedTicket = true;
+      }
+
+      localStorage.setItem(GACHA_KEY, JSON.stringify(raw));
+
+      const statusEl = document.getElementById("score-status");
+      if (statusEl) {
+        statusEl.textContent = `${won ? "Thắng trận" : "Thua trận"}: +${earnedPts} Pts Gacha${
+          earnedTicket ? " và +1 Vé quay!" : "!"
+        } (Tổng: ${raw.coins} Pts)`;
+      }
+    } catch (err) {
+      console.error("Lỗi cộng Pts Gacha:", err);
+    }
+  }
+
+  // Bọc finishMatch nếu hàm này tồn tại
+  if (typeof window.finishMatch === "function") {
+    const origFinishMatch = window.finishMatch;
+    window.finishMatch = function (won, title, sub) {
+      const res = origFinishMatch.apply(this, arguments);
+      rewardPtsOnce(Boolean(won));
+      return res;
+    };
+  }
+
+  // Bọc resetGame để sang ván mới cho phép cộng Pts lại
+  if (typeof window.resetGame === "function") {
+    const origResetGame = window.resetGame;
+    window.resetGame = function () {
+      matchCounter++;
+      return origResetGame.apply(this, arguments);
+    };
+  }
+
+  // Dự phòng: nếu #winner-overlay hiện lên theo cách khác vẫn cộng Pts
+  const overlay = document.getElementById("winner-overlay");
+  if (overlay && typeof MutationObserver !== "undefined") {
+    const obs = new MutationObserver(() => {
+      if (!overlay.classList.contains("hidden")) {
+        rewardPtsOnce(null);
+      }
+    });
+    obs.observe(overlay, { attributes: true, attributeFilter: ["class"] });
+  }
+})();
+window.grantGachaTest = function (pts = 1000, tickets = 5) {
+  const KEY = "quiz_battle_gacha_v1";
+  const data = JSON.parse(localStorage.getItem(KEY) || "null") || {
+    coins: 250,
+    tickets: 2,
+    unlocked: ["nobita", "doraemon", "luffy"],
+    stars: {}
+  };
+
+  data.coins = Math.max(0, (Number(data.coins) || 0) + Number(pts || 0));
+  data.tickets = Math.max(0, (Number(data.tickets) || 0) + Number(tickets || 0));
+
+  localStorage.setItem(KEY, JSON.stringify(data));
+  if (typeof renderGachaHud === "function") renderGachaHud();
+  if (typeof updateGachaUi === "function") updateGachaUi();
+  return data;
+};
+function findFighterInGame(idOrObj) {
+  const pool =
+    (Array.isArray(window.CHARACTERS) && window.CHARACTERS) ||
+    (typeof CHARACTERS !== "undefined" && Array.isArray(CHARACTERS) && CHARACTERS) ||
+    (Array.isArray(window.FIGHTERS) && window.FIGHTERS) ||
+    [];
+
+  if (!idOrObj) return null;
+  if (typeof idOrObj === "object" && idOrObj.id) {
+    const found = pool.find((f) => f && f.id === idOrObj.id);
+    return found ? { ...found, ...idOrObj } : { ...idOrObj };
+  }
+  return pool.find((f) => f && f.id === idOrObj) || null;
+}
+
+function syncPickedFightersFromStorage() {
+  const urlParams = new URLSearchParams(window.location.search);
+  let rawA = urlParams.get("a") || urlParams.get("aId");
+  let rawB = urlParams.get("b") || urlParams.get("bId");
+  let diff = urlParams.get("diff") || urlParams.get("difficulty");
+
+  if (!rawA || !rawB || !diff) {
+    try {
+      const picked = JSON.parse(localStorage.getItem("quiz_battle_pick_v1") || "null");
+      if (picked && typeof picked === "object") {
+        rawA = rawA ?? picked.aId ?? picked.fighterA ?? picked.sideA ?? picked.a ?? null;
+        rawB = rawB ?? picked.bId ?? picked.fighterB ?? picked.sideB ?? picked.b ?? null;
+        diff = diff ?? picked.difficulty ?? null;
+      }
+    } catch (_) {}
+  }
+
+  const foundA = typeof findFighterInGame === "function" ? findFighterInGame(rawA) : null;
+  const foundB = typeof findFighterInGame === "function" ? findFighterInGame(rawB) : null;
+
+  if (foundA && typeof selectedA !== "undefined") selectedA = foundA;
+  if (foundB && typeof selectedB !== "undefined") selectedB = foundB;
+  if (diff && typeof currentDifficulty !== "undefined") currentDifficulty = diff;
+
+  return Boolean(foundA || foundB);
+}
+
+const ARENA_FALLBACK_IMG =
+  (Array.isArray(window.CHARACTERS) &&
+    window.CHARACTERS.find((c) => c.battleImg && !String(c.battleImg).startsWith("..."))?.battleImg) ||
+  (Array.isArray(window.CHARACTERS) && window.CHARACTERS[0]?.img) ||
+  "";
+
+function getSafeBattleImg(char) {
+  const candidates = [char?.battleImg, char?.img, ARENA_FALLBACK_IMG];
+  for (const raw of candidates) {
+    const s = String(raw || "").trim();
+    if (s && s !== "..." && !s.startsWith("...") && !s.includes("${")) {
+      return s;
+    }
+  }
+  return "";
+}
+
+function bindSafeImage(imgEl, char) {
+  if (!imgEl) return;
+  const targetSrc = getSafeBattleImg(char);
+  imgEl.onerror = () => {
+    if (ARENA_FALLBACK_IMG && imgEl.src !== ARENA_FALLBACK_IMG) {
+      imgEl.src = ARENA_FALLBACK_IMG;
+    } else {
+      imgEl.style.visibility = "hidden";
+    }
+  };
+  imgEl.style.visibility = "";
+  if (targetSrc) {
+    imgEl.src = targetSrc;
+  } else {
+    imgEl.style.visibility = "hidden";
+  }
+}
+
+function applyArenaFighterImages() {
+  const charA = typeof selectedA !== "undefined" ? selectedA : window.selectedA;
+  const charB = typeof selectedB !== "undefined" ? selectedB : window.selectedB;
+
+  // Tìm thẻ img của Phe A / Phe B theo id phổ biến hoặc alt/data attribute
+  const imgA =
+    document.getElementById("fighter-a-img") ||
+    document.getElementById("img-a") ||
+    document.getElementById("arena-img-a") ||
+    document.querySelector('img[alt*="Fighter A" i], img[alt*="Phe A" i], [data-fighter="A"] img');
+
+  const imgB =
+    document.getElementById("fighter-b-img") ||
+    document.getElementById("img-b") ||
+    document.getElementById("arena-img-b") ||
+    document.querySelector('img[alt*="Fighter B" i], img[alt*="Phe B" i], [data-fighter="B"] img');
+
+  bindSafeImage(imgA, charA);
+  bindSafeImage(imgB, charB);
+}
+
+syncPickedFightersFromStorage();
+window.addEventListener("DOMContentLoaded", () => {
+  syncPickedFightersFromStorage();
+  applyArenaFighterImages();
+  setTimeout(applyArenaFighterImages, 60);
+});
+
+if (typeof window.resetGame === "function") {
+  const _origResetGameForPick = window.resetGame;
+  window.resetGame = function () {
+    syncPickedFightersFromStorage();
+    const res = _origResetGameForPick.apply(this, arguments);
+    if (typeof hpA !== "undefined" && selectedA?.maxHp) hpA = selectedA.maxHp;
+    if (typeof hpB !== "undefined" && selectedB?.maxHp) hpB = selectedB.maxHp;
+    if (typeof renderFighters === "function") renderFighters();
+    if (typeof updateHP === "function") updateHP();
+    applyArenaFighterImages();
+    return res;
+  };
+}

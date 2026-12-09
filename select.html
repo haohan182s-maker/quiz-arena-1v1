@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="prefetch" href="index.html">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chọn Nhân Vật & Gacha — Quiz Battle</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b, #090d16 70%);
+      color: #f8fafc;
+      padding: 24px 16px 48px;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+    }
+    .currency {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.14);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    
+    .btn-gacha {
+      padding: 9px 14px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+    }
+    .btn-rates {
+  background: rgba(148, 163, 184, 0.16);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.btn-rates:hover {
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.rates-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 16px;
+}
+.rates-modal-backdrop.open {
+  display: flex;
+}
+.rates-modal {
+  width: min(440px, 100%);
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 16px;
+  padding: 18px 20px;
+  color: #f8fafc;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.rates-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.rates-modal-header h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.rates-close {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 20px;
+  cursor: pointer;
+  line-height: 1;
+}
+.rates-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.rates-table th,
+.rates-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  text-align: left;
+}
+.rates-table td:last-child,
+.rates-table th:last-child {
+  text-align: right;
+  font-weight: 700;
+}
+.rate-tier-row {
+  background: rgba(30, 41, 59, 0.65);
+}
+.rate-char-list {
+  color: #cbd5e1;
+  font-size: 12.5px;
+  padding-left: 18px !important;
+}
+    .btn-slot {
+      padding: 9px 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .btn-slot.active {
+      background: #38bdf8;
+      color: #082f49;
+      border-color: #38bdf8;
+    }
+
+    .vs-stage {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .fighter-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+    }
+    .fighter-box.slot-a { border-color: rgba(56, 189, 248, 0.55); }
+    .fighter-box.slot-b { border-color: rgba(244, 63, 94, 0.55); }
+    .fighter-box img {
+      width: 112px;
+      height: 112px;
+      object-fit: cover;
+      border-radius: 14px;
+      margin: 10px auto;
+      display: block;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .fighter-name { font-size: 20px; font-weight: 800; }
+    .fighter-stats { font-size: 13px; color: #cbd5e1; margin-top: 4px; }
+    .fighter-skill { font-size: 13px; color: #fde047; margin-top: 6px; font-weight: 600; }
+    .vs-badge {
+      font-size: 32px;
+      font-weight: 900;
+      color: #facc15;
+      text-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+      padding: 0 6px;
+    }
+
+    .banner {
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      margin-bottom: 18px;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 12px;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+    }
+    .card img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 10px;
+    }
+    .card.locked {
+      opacity: 0.48;
+      filter: grayscale(0.85);
+    }
+    .card.picked-a { outline: 2px solid #38bdf8; }
+    .card.picked-b { outline: 2px solid #f43f5e; }
+
+    .rarity {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .r-R { background: #475569; color: #fff; }
+    .r-SR { background: #7c3aed; color: #fff; }
+    .r-SSR { background: #eab308; color: #111827; }
+
+    .bottom-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 16px;
+      padding: 16px 20px;
+    }
+    .diff-group { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-diff {
+      padding: 10px 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .btn-diff.active {
+      background: #eab308;
+      color: #111827;
+      border-color: #eab308;
+    }
+    .enter-link {
+      display: inline-block;
+      text-decoration: none;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-weight: 800;
+      color: #052e16;
+      background: linear-gradient(135deg, #4ade80, #10b981);
+    }
+
+    @media (max-width: 680px) {
+      .vs-stage { grid-template-columns: 1fr; }
+      .vs-badge { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="currency">
+        <span class="pill" id="ui-coins">Pts: 0</span>
+        <span class="pill" id="ui-tickets">Vé: 0</span>
+      </div>
+      <div class="controls">
+        <button type="button" id="btn-rates" class="btn-rates">Tỉ lệ</button>
+        <button type="button" id="btn-pull">Quay Gacha (100 pts / 1 vé)</button>
+        <button type="button" class="btn-slot active" id="btn-slot-a">Đang chọn: Phe A</button>
+        <button type="button" class="btn-slot" id="btn-slot-b">Đang chọn: Phe B</button>
+      </div>
+    </div>
+
+    <div class="vs-stage">
+      <div class="fighter-box slot-a" id="box-a"></div>
+      <div class="vs-badge">VS</div>
+      <div class="fighter-box slot-b" id="box-b"></div>
+    </div>
+
+    <div class="banner" id="banner">Chọn nhân vật cho Phe A / Phe B hoặc bấm Quay Gacha để mở tướng mới.</div>
+
+    <div class="grid" id="roster-grid"></div>
+
+    <div class="bottom-bar">
+      <div class="diff-group">
+        <button type="button" class="btn-diff active" id="btn-easy">🌱 Chế độ Dễ (x1)</button>
+        <button type="button" class="btn-diff" id="btn-hard">🔥 Chế độ Khó (x2)</button>
+      </div>
+      <a id="enter-arena-link" href="index.html?from=select" class="enter-link">
+        ⚔️ Vào đấu trường
+      </a>
+    </div>
+  </div>
+
+  <script src="characters.js"></script>
+  <script>
+    (function () {
+      const GACHA_KEY = "quiz_battle_gacha_v1";
+      const PICK_KEY = "quiz_battle_pick_v1";
+      const WEIGHTS = { R: 55, SR: 32, SSR: 13 };
+
+      function inferRarity(c) {
+        if (c && typeof c.rarity === "string" && WEIGHTS[c.rarity.toUpperCase()]) {
+          return c.rarity.toUpperCase();
+        }
+        const power = (Number(c?.atk) || 0) * 4 + (Number(c?.maxHp) || 0);
+        if (power >= 440) return "SSR";
+        if (power >= 370) return "SR";
+        return "R";
+      }
+
+      const chars = (Array.isArray(window.CHARACTERS) ? window.CHARACTERS : []).map((c) => {
+        const rarity = inferRarity(c);
+        const weight =
+          typeof c.gachaWeight === "number" && c.gachaWeight > 0
+            ? c.gachaWeight
+            : WEIGHTS[rarity] || 20;
+        return { ...c, rarity, _weight: weight };
+      });
+
+      const validIds = new Set(chars.map((c) => c.id));
+
+      function loadGacha() {
+        const defaultUnlocked = chars.slice(0, 3).map((c) => c.id);
+        const fallback = {
+          coins: 250,
+          tickets: 2,
+          unlocked: defaultUnlocked.length ? defaultUnlocked : chars.slice(0, 1).map((c) => c.id),
+          stars: {}
+        };
+        try {
+          const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null");
+          if (!raw) return fallback;
+          const cleanUnlocked = Array.isArray(raw.unlocked)
+            ? raw.unlocked.filter((id) => validIds.has(id))
+            : [];
+          return {
+            coins: typeof raw.coins === "number" ? raw.coins : fallback.coins,
+            tickets: typeof raw.tickets === "number" ? raw.tickets : fallback.tickets,
+            unlocked: cleanUnlocked.length ? cleanUnlocked : fallback.unlocked,
+            stars: raw.stars && typeof raw.stars === "object" ? raw.stars : {}
+          };
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      const gacha = loadGacha();
+      let activeSlot = "A";
+      let difficulty = "easy";
+      let selectedA = chars[0] || null;
+      let selectedB = chars[1] || chars[0] || null;
+
+      try {
+        const savedPick = JSON.parse(localStorage.getItem(PICK_KEY) || "null");
+        if (savedPick) {
+          const foundA = chars.find((c) => c.id === savedPick.aId);
+          const foundB = chars.find((c) => c.id === savedPick.bId);
+          if (foundA && gacha.unlocked.includes(foundA.id)) selectedA = foundA;
+          if (foundB && gacha.unlocked.includes(foundB.id)) selectedB = foundB;
+          if (savedPick.difficulty === "hard" || savedPick.difficulty === "easy") {
+            difficulty = savedPick.difficulty;
+          }
+        }
+      } catch (_) {}
+
+      function getScaled(char) {
+        const star = gacha.stars[char.id] || 0;
+        const mult = 1 + star * 0.08;
+        return {
+          star,
+          hp: char.maxHp === 1 ? 1 : Math.round(char.maxHp * mult),
+          atk: Math.round(char.atk * mult)
+        };
+      }
+
+      function saveAll() {
+        try {
+          localStorage.setItem(GACHA_KEY, JSON.stringify(gacha));
+          localStorage.setItem(PICK_KEY, JSON.stringify({
+            aId: selectedA ? selectedA.id : (chars[0]?.id || ""),
+            bId: selectedB ? selectedB.id : (chars[1]?.id || chars[0]?.id || ""),
+            difficulty
+          }));
+        } catch (_) {}
+      }
+      
+const RARITY_WEIGHTS = {
+  R: 80,
+  SR: 18,
+  SSR: 2
+};
+window.RARITY_WEIGHTS = RARITY_WEIGHTS;
+
+function getRarityWeights() {
+  if (typeof RARITY_WEIGHTS !== "undefined" && RARITY_WEIGHTS) {
+    return RARITY_WEIGHTS;
+  }
+  return window.RARITY_WEIGHTS || { R: 80, SR: 18, SSR: 2 };
+}
+
+function getActiveTiers(pool) {
+  const grouped = { R: [], SR: [], SSR: [] };
+  (Array.isArray(pool) ? pool : []).forEach((c) => {
+    const r = grouped[c.rarity] ? c.rarity : "R";
+    grouped[r].push(c);
+  });
+
+  const weights = getRarityWeights();
+  const activeTiers = Object.entries(weights).filter(
+    ([r, w]) => w > 0 && grouped[r]?.length > 0
+  );
+
+  return { grouped, activeTiers };
+}
+
+function pickRarity(availableRarities) {
+  const weights = getRarityWeights();
+  const entries = Object.entries(weights).filter(
+    ([r, w]) => w > 0 && availableRarities.has(r)
+  );
+  if (!entries.length) return "R";
+
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
+  let roll = Math.random() * total;
+  for (const [rarity, weight] of entries) {
+    roll -= weight;
+    if (roll <= 0) return rarity;
+  }
+  return entries[entries.length - 1][0];
+}
+
+function rollFromPool(pool) {
+  if (!Array.isArray(pool) || !pool.length) return null;
+
+  const byRarity = new Map();
+  for (const item of pool) {
+    const r = item.rarity || "R";
+    if (!byRarity.has(r)) byRarity.set(r, []);
+    byRarity.get(r).push(item);
+  }
+
+  const chosenRarity = pickRarity(new Set(byRarity.keys()));
+  const candidates = byRarity.get(chosenRarity) || pool;
+  const idx = Math.floor(Math.random() * candidates.length);
+  return candidates[idx];
+}
+      function rollOne() {
+  const readyPool = chars.filter(isCharacterReady);
+  const candidates = readyPool.length ? readyPool : chars;
+  if (!candidates.length) return null;
+
+  const total = candidates.reduce((s, c) => s + (c._weight || 20), 0);
+  let r = Math.random() * total;
+  for (const c of candidates) {
+    r -= c._weight || 20;
+    if (r <= 0) return c;
+  }
+  return candidates[candidates.length - 1];
+}
+
+      function renderFighterBox(elId, char, label) {
+        const el = document.getElementById(elId);
+        if (!el || !char) return;
+        const { star, hp, atk } = getScaled(char);
+        el.innerHTML = `
+  <span class="rarity r-${char.rarity}">${label} • ${char.rarity}${star ? " ★" + star : ""}</span>
+  <img alt="${char.name}" />
+  <div class="fighter-name">${char.name}</div>
+  <div class="fighter-stats">HP ${hp} • ATK ${atk} • Crit ${char.effect?.critMult || 1.5}x</div>
+  <div class="fighter-skill">${char.effect?.label || ""}</div>
+`;
+const boxImg = el.querySelector("img");
+boxImg.onerror = () => {
+  if (boxImg.src !== FALLBACK_IMG) boxImg.src = FALLBACK_IMG;
+};
+boxImg.src = safeImgSrc(char.img);
+      }
+const FALLBACK_IMG =
+  (Array.isArray(window.CHARACTERS) && window.CHARACTERS[0]?.img) ||
+  "https://cdna.artstation.com/p/assets/images/images/059/854/746/large/escape-all-002.jpg?1677270490";
+
+function safeImgSrc(src) {
+  const clean = String(src || "").trim();
+  if (!clean || clean === "..." || clean.startsWith("...")) {
+    return FALLBACK_IMG;
+  }
+  return clean;
+}
+      function render() {
+        document.getElementById("ui-coins").textContent = `Pts: ${gacha.coins}`;
+        document.getElementById("ui-tickets").textContent = `Vé: ${gacha.tickets}`;
+        document.getElementById("btn-slot-a").classList.toggle("active", activeSlot === "A");
+        document.getElementById("btn-slot-b").classList.toggle("active", activeSlot === "B");
+        document.getElementById("btn-easy").classList.toggle("active", difficulty === "easy");
+        document.getElementById("btn-hard").classList.toggle("active", difficulty === "hard");
+
+        renderFighterBox("box-a", selectedA, "PHE A");
+        renderFighterBox("box-b", selectedB, "PHE B");
+
+        const grid = document.getElementById("roster-grid");
+        grid.innerHTML = "";
+        chars.forEach((c) => {
+          const unlocked = gacha.unlocked.includes(c.id);
+          const { star, hp, atk } = getScaled(c);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `card ${unlocked ? "" : "locked"} ${selectedA?.id === c.id ? "picked-a" : ""} ${selectedB?.id === c.id ? "picked-b" : ""}`;
+          const imgSrc = safeImgSrc(c.img);
+          btn.onclick = () => {
+  if (!ready) {
+    document.getElementById("banner").textContent =
+      `${c.name} chưa đủ ảnh (cần cả img và battleImg) nên tạm khóa chưa thể xài!`;
+    return;
+  }
+  if (!unlocked) {
+    document.getElementById("banner").textContent =
+      `${c.name} chưa mở khóa — hãy bấm "Quay Gacha"!`;
+    return;
+  }
+  if (activeSlot === "A") {
+    selectedA = c;
+    activeSlot = "B";
+  } else {
+    selectedB = c;
+    activeSlot = "A";
+  }
+  saveAll();
+  render();
+};
+btn.innerHTML = `
+  <span class="rarity r-${c.rarity}">${c.rarity}${star ? " ★" + star : ""}</span>
+  <img alt="${c.name}" />
+  <strong>${c.name}</strong>
+  <small>${unlocked ? `HP ${hp} | ATK ${atk}` : "Chưa mở khóa"}</small>
+`;
+const imgEl = btn.querySelector("img");
+imgEl.onerror = () => {
+  if (imgEl.src !== FALLBACK_IMG) imgEl.src = FALLBACK_IMG;
+};
+imgEl.src = safeImgSrc(c.img);
+          btn.onclick = () => {
+            if (!unlocked) {
+              document.getElementById("banner").textContent = `${c.name} chưa mở khóa — hãy bấm "Quay Gacha"!`;
+              return;
+            }
+            if (activeSlot === "A") {
+              selectedA = c;
+              activeSlot = "B";
+            } else {
+              selectedB = c;
+              activeSlot = "A";
+            }
+            saveAll();
+            render();
+          };
+          grid.appendChild(btn);
+        });
+      }
+
+      document.getElementById("btn-slot-a").onclick = () => { activeSlot = "A"; render(); };
+      document.getElementById("btn-slot-b").onclick = () => { activeSlot = "B"; render(); };
+      document.getElementById("btn-easy").onclick = () => { difficulty = "easy"; saveAll(); render(); };
+      document.getElementById("btn-hard").onclick = () => { difficulty = "hard"; saveAll(); render(); };
+
+      document.getElementById("btn-pull").onclick = () => {
+        const banner = document.getElementById("banner");
+        const picked = rollOne();
+        if (!picked) return;
+
+        if (gacha.tickets > 0) {
+          gacha.tickets -= 1;
+        } else if (gacha.coins >= 100) {
+          gacha.coins -= 100;
+        } else {
+          banner.textContent = "Không đủ vé hoặc điểm Gacha (cần 100 pts)!";
+          return;
+        }
+
+        const isNew = !gacha.unlocked.includes(picked.id);
+        if (isNew) {
+          gacha.unlocked.push(picked.id);
+          gacha.stars[picked.id] = 0;
+          banner.textContent = `MỞ KHÓA MỚI [${picked.rarity}] ${picked.name}!`;
+        } else {
+          gacha.stars[picked.id] = (gacha.stars[picked.id] || 0) + 1;
+          banner.textContent = `TRÙNG [${picked.rarity}] ${picked.name} — Lên ★${gacha.stars[picked.id]} (+8% HP/ATK)!`;
+        }
+
+        if (activeSlot === "A") selectedA = picked;
+        else selectedB = picked;
+
+        saveAll();
+        render();
+      };
+
+      document.getElementById("enter-arena-link").addEventListener("click", () => {
+        saveAll();
+      });
+
+      saveAll();
+      render();
+    })();
+    function isValidAssetUrl(url) {
+  const s = String(url || "").trim();
+  if (!s) return false;
+  if (s === "..." || s.startsWith("...")) return false;
+  if (s.includes("${")) return false;
+  return true;
+}
+
+function isCharacterReady(char) {
+  if (!char || !char.id) return false;
+  return isValidAssetUrl(char.img) && isValidAssetUrl(char.battleImg);
+}
+(function () {
+  const GACHA_KEY = "quiz_battle_gacha_v1";
+
+  // Đưa toàn bộ kho Gacha về 0 (0 pts, 0 vé, chưa mở tướng nào, 0 sao)
+  window.GachaReset = function (keepStarters = false) {
+    const unlocked = keepStarters
+      ? (Array.isArray(window.CHARACTERS) ? window.CHARACTERS.slice(0, 3).map((c) => c.id) : [])
+      : [];
+
+    const emptyState = {
+      coins: 0,
+      tickets: 0,
+      unlocked,
+      stars: {}
+    };
+
+    localStorage.setItem(GACHA_KEY, JSON.stringify(emptyState));
+    console.log("Đã reset Gacha về 0:", emptyState);
+    location.reload();
+  };
+
+  // Cộng thêm Pts và Vé (mặc định nếu không truyền tham số là +1000 pts, +5 vé)
+  window.GrantGacha = function (pts = 1000, tickets = 5) {
+    let current = { coins: 0, tickets: 0, unlocked: [], stars: {} };
+    try {
+      const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        current = {
+          coins: Number(raw.coins) || 0,
+          tickets: Number(raw.tickets) || 0,
+          unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [],
+          stars: raw.stars && typeof raw.stars === "object" ? raw.stars : {}
+        };
+      }
+    } catch (_) {}
+
+    current.coins = Math.max(0, current.coins + (Number(pts) || 0));
+    current.tickets = Math.max(0, current.tickets + (Number(tickets) || 0));
+
+    localStorage.setItem(GACHA_KEY, JSON.stringify(current));
+    console.log(`Đã cập nhật Gacha -> Pts: ${current.coins}, Vé: ${current.tickets}`);
+    location.reload();
+  };
+})();
+function openRatesModal() {
+  let backdrop = document.getElementById("rates-modal-backdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "rates-modal-backdrop";
+    backdrop.className = "rates-modal-backdrop";
+    backdrop.innerHTML = `
+      <div class="rates-modal" role="dialog" aria-modal="true">
+        <div class="rates-modal-header">
+          <h3>Tỉ lệ quay Gacha</h3>
+          <button type="button" class="rates-close" id="rates-close-btn">&times;</button>
+        </div>
+        <div id="rates-modal-body"></div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) backdrop.classList.remove("open");
+    });
+    backdrop.querySelector("#rates-close-btn").addEventListener("click", () => {
+      backdrop.classList.remove("open");
+    });
+  }
+
+ const allChars =
+  typeof chars !== "undefined" && Array.isArray(chars)
+    ? chars
+    : Array.isArray(window.CHARACTERS)
+      ? window.CHARACTERS
+      : [];
+
+const readyPool =
+  typeof isCharacterReady === "function"
+    ? allChars.filter(isCharacterReady)
+    : allChars;
+const pool = readyPool.length ? readyPool : allChars;
+
+  const grouped = { R: [], SR: [], SSR: [] };
+  pool.forEach((c) => {
+    const r = grouped[c.rarity] ? c.rarity : "R";
+    grouped[r].push(c);
+  });
+
+  const activeTiers = Object.entries(RARITY_WEIGHTS).filter(
+    ([r, w]) => w > 0 && grouped[r]?.length > 0
+  );
+  const totalWeight = activeTiers.reduce((s, [, w]) => s + w, 0) || 1;
+
+  const rowsHtml = activeTiers.map(([rarity, weight]) => {
+    const tierPct = ((weight / totalWeight) * 100).toFixed(2).replace(/\.00$/, "");
+    const list = grouped[rarity];
+    const eachPct = (Number(tierPct) / list.length).toFixed(2).replace(/\.00$/, "");
+    const names = list.map((c) => `${c.name} (${eachPct}%)`).join(", ");
+
+    return `
+      <tr class="rate-tier-row">
+        <td><strong>${rarity}</strong> (${list.length} tướng)</td>
+        <td>${tierPct}%</td>
+      </tr>
+      <tr>
+        <td colspan="2" class="rate-char-list">${names}</td>
+      </tr>
+    `;
+  }).join("");
+
+  backdrop.querySelector("#rates-modal-body").innerHTML = `
+    <table class="rates-table">
+      <thead>
+        <tr>
+          <th>Độ hiếm / Tướng trong bể</th>
+          <th>Tỉ lệ</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <p style="margin:10px 0 0;font-size:12px;color:#94a3b8;">
+      * Chỉ các tướng đã đủ ảnh (img &amp; battleImg) mới xuất hiện trong bể quay.
+    </p>
+  `;
+
+  backdrop.classList.add("open");
+}
+
+document.getElementById("btn-rates")?.addEventListener("click", openRatesModal);
+  </script>
+  <img src="${safeImgSrc(c.img)}" alt="${c.name}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" />
+</body>
+</html>

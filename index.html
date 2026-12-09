@@ -8,8 +8,8 @@
 </head>
 <body>
   <div class="arena battle-zone">
-    <!-- MÀN HÌNH CHỌN NHÂN VẬT (mặc định ẩn khi vào trận, mở khi bấm "Đổi nhân vật") -->
-    <div id="char-select-screen" class="select-overlay">
+    <!-- MÀN HÌNH CHỌN NHÂN VẬT CŨ (ẩn vì đã tách sang select.html) -->
+    <div id="char-select-screen" class="select-overlay" style="display: none;">
       <div class="select-card">
         <h2 class="select-title">CHỌN NHÂN VẬT ĐẤU</h2>
         <p class="select-sub">Chọn đấu sĩ của bạn (Phe A) và đối thủ (Phe B)</p>
@@ -28,13 +28,13 @@
 
         <div class="select-actions">
           <div class="difficulty-row" style="display:flex;gap:10px;justify-content:center;margin-bottom:14px;flex-wrap:wrap;">
-  <button type="button" id="diff-easy-btn" class="diff-btn active" onclick="setDifficulty('easy')">
-    🌱 Dễ (Cộng/Trừ/Nhân/Chia · x1 điểm)
-  </button>
-  <button type="button" id="diff-hard-btn" class="diff-btn" onclick="setDifficulty('hard')">
-    🔥 Khó (Phân số & Tìm x · x2 điểm)
-  </button>
-</div>
+            <button type="button" id="diff-easy-btn" class="diff-btn active" onclick="setDifficulty('easy')">
+              🌱 Dễ (Cộng/Trừ/Nhân/Chia · x1 điểm)
+            </button>
+            <button type="button" id="diff-hard-btn" class="diff-btn" onclick="setDifficulty('hard')">
+              🔥 Khó (Phân số & Tìm x · x2 điểm)
+            </button>
+          </div>
           <button id="start-battle-btn" type="button" class="start-btn">Vào đấu trường</button>
         </div>
       </div>
@@ -46,7 +46,7 @@
         <div class="vs-badge">VS</div>
         <div class="hud-btns">
           <button id="pause-btn" type="button" class="mini-restart" onclick="togglePause()">⏸ Pause</button>
-          <button type="button" class="mini-restart" onclick="openCharacterSelect()">Đổi nhân vật</button>
+          <a href="select.html" class="mini-restart" style="text-decoration:none;display:inline-flex;align-items:center;">Đổi nhân vật</a>
           <button type="button" class="mini-restart" onclick="resetGame()">↻ Restart</button>
         </div>
       </div>
@@ -88,6 +88,7 @@
 
     <!-- KHUNG THÔNG BÁO CHIẾN THẮNG -->
     <div id="winner-overlay" class="winner-overlay hidden">
+      
       <div class="winner-box">
         <div id="winner-title" class="winner-title">KẾT THÚC TRẬN ĐẤU!</div>
         <div id="winner-sub" class="winner-sub">Đã phân thắng bại</div>
@@ -118,7 +119,7 @@
         </div>
 
         <div class="winner-actions">
-          <button id="reselect-btn" type="button" class="restart-btn" onclick="openCharacterSelect()">Chọn nhân vật lại</button>
+          <a href="select.html" id="reselect-btn" class="restart-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Chọn nhân vật lại</a>
           <button id="restart-btn" type="button" class="mini-restart" onclick="resetGame()">Đấu lại cặp này</button>
         </div>
       </div>
@@ -150,7 +151,84 @@
     </div>
   </div>
 
-  <script src="./characters.js" defer></script>
-  <script src="./script.js" defer></script>
+  <script src="./characters.js"></script>
+  <script>
+    (function prepareArenaData() {
+      const selectScreen = document.getElementById("char-select-screen");
+      if (selectScreen) selectScreen.style.display = "none";
+
+      try {
+        const savedPick = JSON.parse(localStorage.getItem("quiz_battle_pick_v1") || "null");
+        const savedGacha = JSON.parse(localStorage.getItem("quiz_battle_gacha_v1") || "null");
+        const stars = savedGacha && savedGacha.stars ? savedGacha.stars : {};
+
+        if (Array.isArray(window.CHARACTERS)) {
+          window.CHARACTERS.forEach((c) => {
+            const star = stars[c.id] || 0;
+            if (star > 0) {
+              if (!c._baseMaxHp) c._baseMaxHp = c.maxHp;
+              if (!c._baseAtk) c._baseAtk = c.atk;
+              const mult = 1 + star * 0.08;
+              c.maxHp = c._baseMaxHp === 1 ? 1 : Math.round(c._baseMaxHp * mult);
+              c.atk = Math.round(c._baseAtk * mult);
+            }
+          });
+
+          if (savedPick) {
+            const a = window.CHARACTERS.find((c) => c.id === savedPick.aId);
+            const b = window.CHARACTERS.find((c) => c.id === savedPick.bId);
+            if (a) window.selectedA = a;
+            if (b) window.selectedB = b;
+            if (savedPick.difficulty) {
+              window.currentDifficulty = savedPick.difficulty;
+              window.difficulty = savedPick.difficulty;
+            }
+          }
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <script src="./script.js"></script>
+  <script>
+    (function startArenaAfterScriptLoaded() {
+      function boot() {
+        const a = window.selectedA || (window.CHARACTERS && window.CHARACTERS[0]);
+        const b = window.selectedB || (window.CHARACTERS && window.CHARACTERS[1]);
+
+        const imgA = document.getElementById("char-a-img");
+        const imgB = document.getElementById("char-b-img");
+        if (imgA && a) imgA.src = a.battleImg || a.img;
+        if (imgB && b) imgB.src = b.battleImg || b.img;
+
+        const hpAText = document.getElementById("hp-a-text");
+        const hpBText = document.getElementById("hp-b-text");
+        if (hpAText && a) hpAText.textContent = a.maxHp;
+        if (hpBText && b) hpBText.textContent = b.maxHp;
+
+        if (typeof window.setDifficulty === "function" && window.currentDifficulty) {
+          window.setDifficulty(window.currentDifficulty);
+        }
+
+        const qEl = document.getElementById("question-text");
+        if (qEl && qEl.textContent.includes("Đang tải câu hỏi...")) {
+          if (typeof window.safeEnterBattle === "function") {
+            window.safeEnterBattle();
+          } else if (typeof window.startBattle === "function") {
+            window.startBattle();
+          } else if (typeof window.resetGame === "function") {
+            window.resetGame();
+          } else if (typeof window.renderQuestion === "function") {
+            window.renderQuestion();
+          }
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 50));
+      } else {
+        setTimeout(boot, 50);
+      }
+    })();
+  </script>
 </body>
 </html>
