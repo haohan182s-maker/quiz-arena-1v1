@@ -11,6 +11,8 @@ window.CHARACTERS = [
     counterAtk: 18,
     effect: {
       label: "Súng không khí",
+       effectImg: "https://i.postimg.cc/8c9Brk33/Screenshot-2026-12-09-202319-(1).png",
+      critImg: "https://i.postimg.cc/G35jfz2P/Screenshot-2026-12-09-202710-(1).png",
       scoreMult: 1.05,
       healEveryCombo: 0,
       healAmount: 0,
@@ -32,6 +34,8 @@ window.CHARACTERS = [
     counterAtk: 20,
     effect: {
       label: "Bánh rán thần lực",
+      effectImg: "https://i.postimg.cc/8c9Brk33/Screenshot-2026-12-09-202319-(1).png",
+      critImg: "https://i.postimg.cc/HncbHDx3/Screenshot-2026-12-09-202856-(1).png",
       scoreMult: 1.1,
       healEveryCombo: 2,
       healAmount: 35,
@@ -168,6 +172,8 @@ window.CHARACTERS = [
     counterAtk: 22,
     effect: {
       label: "Đòn nghiêm túc",
+      effectImg: "https://i.postimg.cc/pdJZ1Hhd/Screenshot-2026-12-09-202140-(1).png",
+      critImg: "https://i.postimg.cc/B6ZCrVHK/Screenshot-2026-12-09-202224-(1).png",
       scoreMult: 1.5,
       healEveryCombo: 0,
       healAmount: 0,
@@ -183,7 +189,7 @@ window.CHARACTERS = [
   shortName: "Gojo",
   rarity: "SSR",
   img: "https://i.postimg.cc/RVLTXmk9/Screenshot-2026-12-09-200225.png",
-  battleImg: "https://i.postimg.cc/1zfcmq4B/Screenshot-2026-12-09-200407-(1).png",
+  battleImg: "https://i.postimg.cc/Gh6sF52C/Screenshot-2026-12-09-201946-(1).png",
   maxHp: 310,
   atk: 42,
   counterAtk: 24,
