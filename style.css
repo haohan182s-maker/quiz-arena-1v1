@@ -664,3 +664,20 @@ body {
   opacity: 1 !important;
   transform: translate(-50%, -50%) scale(1.05) !important;
 }
+.diff-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.75);
+  color: #e2e8f0;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.diff-btn.active {
+  background: #facc15;
+  color: #0f172a;
+  border-color: #fde047;
+  transform: scale(1.03);
+}

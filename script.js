@@ -65,7 +65,7 @@ function executeStrike({
   playAnim(atkEl, atkCls, 260);
   setTimeout(() => {
     playAnim(defEl, "hurt-shake", 400);
-    showDamage(dmgEl, result.dmg);
+    showDamage(dmgBEl, result.dmg, result.isCrit);
     updateHP();
     if (!checkEnd()) {
       turnCount++;
@@ -671,7 +671,6 @@ function gcd(a, b) {
   }
   return x || 1;
 }
-
 function simplifyFrac(num, den) {
   if (den < 0) {
     num = -num;
@@ -691,92 +690,278 @@ function fracKey(f) {
   return `${s.n}/${s.d}`;
 }
 
-function generateGrade6Question() {
-  const mode = randInt(1, 4);
+let gameDifficulty = "easy"; // "easy" (x1 điểm) | "hard" (x2 điểm)
 
-  if (mode === 1) {
-    const d1 = randInt(2, 6);
-    const n1 = randInt(1, d1 * 2);
-    const d2 = randInt(2, 6);
-    const n2 = randInt(1, d2 * 2);
-    const isPlus = randInt(0, 1) === 0;
+function getDifficultyMult() {
+  return gameDifficulty === "hard" ? 2 : 1;
+}
 
-    const f1 = simplifyFrac(n1, d1);
-    const f2 = simplifyFrac(n2, d2);
+function setDifficulty(mode) {
+  gameDifficulty = mode === "hard" ? "hard" : "easy";
+  const easyBtn = document.getElementById("diff-easy-btn");
+  const hardBtn = document.getElementById("diff-hard-btn");
 
-    let ansFrac;
-    let eqText;
-    if (isPlus) {
-      ansFrac = simplifyFrac(f2.n * f1.d - f1.n * f2.d, f2.d * f1.d);
-      eqText = `Tìm x: x + ${formatFrac(f1)} = ${formatFrac(f2)}`;
-    } else {
-      ansFrac = simplifyFrac(f2.n * f1.d + f1.n * f2.d, f2.d * f1.d);
-      eqText = `Tìm x: x - ${formatFrac(f1)} = ${formatFrac(f2)}`;
-    }
+  if (easyBtn) easyBtn.classList.toggle("active", gameDifficulty === "easy");
+  if (hardBtn) hardBtn.classList.toggle("active", gameDifficulty === "hard");
+}
 
-    const correctLabel = formatFrac(ansFrac);
-    const optionMap = new Map();
-    optionMap.set(fracKey(ansFrac), correctLabel);
+window.setDifficulty = setDifficulty;
 
-    const candidates = [
-      simplifyFrac(ansFrac.n + 1, ansFrac.d),
-      simplifyFrac(ansFrac.n - 1, ansFrac.d),
-      simplifyFrac(ansFrac.n, ansFrac.d + 1),
-      simplifyFrac(f1.n + f2.n, f1.d + f2.d),
-      simplifyFrac(ansFrac.n + 2, ansFrac.d)
-    ];
+function generateEasyArithmeticQuestion() {
+  const op = randInt(1, 4); // 1: +, 2: -, 3: *, 4: /
 
-    for (const c of candidates) {
-      if (optionMap.size >= 4) break;
-      const k = fracKey(c);
-      if (!optionMap.has(k)) optionMap.set(k, formatFrac(c));
-    }
-    while (optionMap.size < 4) {
-      const randF = simplifyFrac(randInt(-6, 12), randInt(2, 6));
-      const k = fracKey(randF);
-      if (!optionMap.has(k)) optionMap.set(k, formatFrac(randF));
-    }
+  let text = "";
+  let answer = 0;
+  const distractors = new Set();
 
-    const options = shuffle([...optionMap.values()]);
-    return {
-      text: eqText,
-      options,
-      correctIndex: options.indexOf(correctLabel)
-    };
+  if (op === 1) {
+    const a = randInt(5, 45);
+    const b = randInt(5, 45);
+    answer = a + b;
+    text = `${a} + ${b} = ?`;
+  } else if (op === 2) {
+    const a = randInt(15, 70);
+    const b = randInt(5, a); // luôn >= 0 cho dễ nhẩm
+    answer = a - b;
+    text = `${a} - ${b} = ?`;
+  } else if (op === 3) {
+    const a = randInt(2, 12);
+    const b = randInt(2, 10);
+    answer = a * b;
+    text = `${a} × ${b} = ?`;
+  } else {
+    const b = randInt(2, 10);
+    const ans = randInt(2, 12);
+    const a = b * ans; // chia hết 100%
+    answer = ans;
+    text = `${a} : ${b} = ?`;
   }
 
-  const dA = randInt(2, 7);
-  const nA = randInt(1, dA + 3);
-  const dB = randInt(2, 7);
-  const nB = randInt(1, dB + 3);
+  const ansStr = String(answer);
+  const candidates = [
+    answer + 1,
+    answer - 1,
+    answer + 2,
+    answer - 2,
+    answer + 10,
+    Math.max(0, answer - 10)
+  ];
 
-  const fA = simplifyFrac(nA, dA);
-  const fB = simplifyFrac(nB, dB);
+  for (const c of candidates) {
+    if (distractors.size >= 3) break;
+    if (c !== answer && String(c) !== ansStr) {
+      distractors.add(String(c));
+    }
+  }
 
+  while (distractors.size < 3) {
+    const r = answer + randInt(-12, 12);
+    if (r !== answer && String(r) !== ansStr) {
+      distractors.add(String(r));
+    }
+  }
+
+  const options = shuffle([ansStr, ...distractors]);
+  return {
+    text,
+    options,
+    correctIndex: options.indexOf(ansStr)
+  };
+}
+
+function generateEasyArithmeticQuestion() {
+  const op = randInt(1, 4); // 1: +, 2: -, 3: *, 4: /
+
+  let questionText = "";
+  let correctValue = 0;
+  const wrongSet = new Set();
+
+  if (op === 1) {
+    const a = randInt(5, 45);
+    const b = randInt(5, 45);
+    correctValue = a + b;
+    questionText = `${a} + ${b} = ?`;
+  } else if (op === 2) {
+    const b = randInt(5, 45);
+    const diff = randInt(1, 45);
+    const a = b + diff;
+    correctValue = diff;
+    questionText = `${a} - ${b} = ?`;
+  } else if (op === 3) {
+    const a = randInt(2, 12);
+    const b = randInt(2, 10);
+    correctValue = a * b;
+    questionText = `${a} × ${b} = ?`;
+  } else {
+    const divisor = randInt(2, 10);
+    const quotient = randInt(2, 12);
+    const dividend = divisor * quotient;
+    correctValue = quotient;
+    questionText = `${dividend} : ${divisor} = ?`;
+  }
+
+  const rightLabel = String(correctValue);
+  const candidates = [
+    correctValue + 1,
+    correctValue - 1,
+    correctValue + 2,
+    correctValue - 2,
+    correctValue + 10,
+    Math.max(0, correctValue - 10)
+  ];
+
+  for (const val of candidates) {
+    if (wrongSet.size >= 3) break;
+    const strVal = String(val);
+    if (val !== correctValue && strVal !== rightLabel) {
+      wrongSet.add(strVal);
+    }
+  }
+
+  while (wrongSet.size < 3) {
+    const randVal = correctValue + randInt(-12, 12);
+    const strVal = String(randVal);
+    if (randVal !== correctValue && strVal !== rightLabel) {
+      wrongSet.add(strVal);
+    }
+  }
+
+  const options = shuffle([rightLabel, ...wrongSet]);
+  return {
+    text: questionText,
+    options,
+    correctIndex: options.indexOf(rightLabel)
+  };
+}
+
+function generateHardFractionQuestion() {
+  const mode = randInt(1, 4);
+
+  // Dạng 1: Tìm x (cộng hoặc trừ phân số cùng mẫu nhỏ 2..5)
+  if (mode === 1) {
+    const den = randInt(2, 5);
+    const isPlus = randInt(0, 1) === 0;
+
+    if (isPlus) {
+      const aNum = randInt(1, den + 2);
+      const xNum = randInt(1, den + 3);
+      const sumNum = aNum + xNum;
+
+      const fA = simplifyFrac(aNum, den);
+      const fX = simplifyFrac(xNum, den);
+      const fSum = simplifyFrac(sumNum, den);
+
+      const rightLabel = formatFrac(fX);
+      const optionMap = new Map();
+      optionMap.set(fracKey(fX), rightLabel);
+
+      const distractors = [
+        simplifyFrac(xNum + 1, den),
+        simplifyFrac(Math.max(0, xNum - 1), den),
+        simplifyFrac(sumNum, den)
+      ];
+
+      for (const d of distractors) {
+        if (optionMap.size >= 4) break;
+        const k = fracKey(d);
+        if (!optionMap.has(k)) optionMap.set(k, formatFrac(d));
+      }
+
+      while (optionMap.size < 4) {
+        const randF = simplifyFrac(randInt(1, 9), den);
+        const k = fracKey(randF);
+        if (!optionMap.has(k)) optionMap.set(k, formatFrac(randF));
+      }
+
+      const options = shuffle([...optionMap.values()]);
+      return {
+        text: `Tìm x: x + ${formatFrac(fA)} = ${formatFrac(fSum)}`,
+        options,
+        correctIndex: options.indexOf(rightLabel)
+      };
+    } else {
+      const subNum = randInt(1, den + 2);
+      const rhsNum = randInt(1, den + 2);
+      const xNum = subNum + rhsNum; // x - sub = rhs => x = sub + rhs
+
+      const fSub = simplifyFrac(subNum, den);
+      const fRhs = simplifyFrac(rhsNum, den);
+      const fX = simplifyFrac(xNum, den);
+
+      const rightLabel = formatFrac(fX);
+      const optionMap = new Map();
+      optionMap.set(fracKey(fX), rightLabel);
+
+      const distractors = [
+        simplifyFrac(rhsNum, den),
+        simplifyFrac(Math.max(0, xNum - 1), den),
+        simplifyFrac(xNum + 1, den),
+        simplifyFrac(Math.abs(xNum - subNum), den)
+      ];
+
+      for (const d of distractors) {
+        if (optionMap.size >= 4) break;
+        const k = fracKey(d);
+        if (!optionMap.has(k)) optionMap.set(k, formatFrac(d));
+      }
+
+      while (optionMap.size < 4) {
+        const randF = simplifyFrac(randInt(1, 9), den);
+        const k = fracKey(randF);
+        if (!optionMap.has(k)) optionMap.set(k, formatFrac(randF));
+      }
+
+      const options = shuffle([...optionMap.values()]);
+      return {
+        text: `Tìm x: x - ${formatFrac(fSub)} = ${formatFrac(fRhs)}`,
+        options,
+        correctIndex: options.indexOf(rightLabel)
+      };
+    }
+  }
+
+  // Dạng 2, 3, 4: Cộng / Trừ / Nhân hai phân số
+  const d1 = randInt(2, 5);
+  const n1 = randInt(1, d1 + 1);
+  const d2 = randInt(2, 5);
+  const n2 = randInt(1, d2 + 1);
+
+  const f1 = simplifyFrac(n1, d1);
+  const f2 = simplifyFrac(n2, d2);
+
+  let leftFrac = f1;
+  let rightFrac = f2;
   let resFrac;
   let opSymbol;
 
   if (mode === 2) {
     opSymbol = "+";
-    resFrac = simplifyFrac(fA.n * fB.d + fB.n * fA.d, fA.d * fB.d);
+    resFrac = simplifyFrac(f1.n * f2.d + f2.n * f1.d, f1.d * f2.d);
   } else if (mode === 3) {
     opSymbol = "-";
-    resFrac = simplifyFrac(fA.n * fB.d - fB.n * fA.d, fA.d * fB.d);
+    const val1 = f1.n / f1.d;
+    const val2 = f2.n / f2.d;
+    if (val1 >= val2) {
+      resFrac = simplifyFrac(f1.n * f2.d - f2.n * f1.d, f1.d * f2.d);
+    } else {
+      leftFrac = f2;
+      rightFrac = f1;
+      resFrac = simplifyFrac(f2.n * f1.d - f1.n * f2.d, f2.d * f1.d);
+    }
   } else {
     opSymbol = "×";
-    resFrac = simplifyFrac(fA.n * fB.n, fA.d * fB.d);
+    resFrac = simplifyFrac(f1.n * f2.n, f1.d * f2.d);
   }
 
-  const correctLabel = formatFrac(resFrac);
+  const rightLabel = formatFrac(resFrac);
   const optionMap = new Map();
-  optionMap.set(fracKey(resFrac), correctLabel);
+  optionMap.set(fracKey(resFrac), rightLabel);
 
   const distractors = [
-    simplifyFrac(fA.n + fB.n, fA.d + fB.d),
+    simplifyFrac(leftFrac.n + rightFrac.n, leftFrac.d + rightFrac.d),
     simplifyFrac(resFrac.n + 1, resFrac.d),
-    simplifyFrac(resFrac.n - 1, resFrac.d),
-    simplifyFrac(resFrac.n, Math.max(2, resFrac.d + 1)),
-    simplifyFrac(-resFrac.n, resFrac.d)
+    simplifyFrac(Math.max(0, resFrac.n - 1), resFrac.d),
+    simplifyFrac(resFrac.n, Math.max(2, resFrac.d + 1))
   ];
 
   for (const d of distractors) {
@@ -784,18 +969,54 @@ function generateGrade6Question() {
     const k = fracKey(d);
     if (!optionMap.has(k)) optionMap.set(k, formatFrac(d));
   }
+
   while (optionMap.size < 4) {
-    const fallback = simplifyFrac(randInt(-8, 15), randInt(2, 8));
+    const fallback = simplifyFrac(randInt(1, 9), randInt(2, 6));
     const k = fracKey(fallback);
     if (!optionMap.has(k)) optionMap.set(k, formatFrac(fallback));
   }
 
   const options = shuffle([...optionMap.values()]);
   return {
-    text: `${formatFrac(fA)} ${opSymbol} ${formatFrac(fB)} = ?`,
+    text: `${formatFrac(leftFrac)} ${opSymbol} ${formatFrac(rightFrac)} = ?`,
     options,
-    correctIndex: options.indexOf(correctLabel)
+    correctIndex: options.indexOf(rightLabel)
   };
+}
+
+function generateGrade6Question() {
+  if (typeof gameDifficulty !== "undefined" && gameDifficulty === "hard") {
+    return generateHardFractionQuestion();
+  }
+  return generateEasyArithmeticQuestion();
+}
+function startTimer(customMs = null) {
+  stopTimer();
+  const bonusMs = Math.max(0, Number(selectedA?.effect?.bonusTimeSec || 0)) * 1000;
+  const totalMs = Math.max(1000, Number(customMs ?? QUESTION_TIME_MS) + bonusMs);
+
+  startTime = performance.now();
+  timerFill.style.width = "100%";
+  timerFill.classList.remove("danger");
+  if (timerText) timerText.textContent = (totalMs / 1000).toFixed(1) + "s";
+
+  timerId = setInterval(() => {
+    if (isLocked) return;
+    const elapsed = performance.now() - startTime;
+    const remain = Math.max(0, totalMs - elapsed);
+    const pct = (remain / totalMs) * 100;
+
+    timerFill.style.width = pct.toFixed(1) + "%";
+    if (timerText) timerText.textContent = (remain / 1000).toFixed(1) + "s";
+
+    if (remain <= 3000) {
+      timerFill.classList.add("danger");
+    }
+    if (remain <= 0) {
+      stopTimer();
+      onTimeout();
+    }
+  }, 50);
 }
 function stopTimer() {
   if (timerId !== null) {
@@ -810,9 +1031,9 @@ function setDisabled(state) {
   });
 }
 
-function showDamage(el, amount) {
+function showDamage(el, amount, isCrit = false) {
   if (!el) return;
-  el.textContent = `-${amount} HP`;
+  el.textContent = isCrit ? `CRIT -${amount} HP!` : `-${amount} HP`;
   el.classList.remove("show");
   void el.offsetWidth;
   el.classList.add("show");
@@ -878,7 +1099,7 @@ function onTimeout() {
   playAnim(fighterB, "attack-b", 260);
   setTimeout(() => {
     playAnim(fighterA, "hurt-shake", 400);
-    showDamage(dmgAEl, result.dmg);
+    showDamage(dmgBEl, result.dmg, result.isCrit);
     updateHP();
     if (!checkEnd()) {
       turnCount++;
@@ -906,7 +1127,8 @@ function onSelect(idx) {
 
     const timeLeftText = timerText ? parseFloat(timerText.textContent) : 0;
     const remainSec = Number.isFinite(timeLeftText) ? Math.max(0, timeLeftText) : 0;
-    const rawScore = 100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5);
+    const diffMult = getDifficultyMult(); // 1 nếu "easy", 2 nếu "hard"
+const rawScore = (100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5)) * diffMult;
 
     const result =
       typeof triggerAttackEffects === "function"
@@ -948,7 +1170,7 @@ function onSelect(idx) {
     playAnim(fighterA, "attack-a", 260);
     setTimeout(() => {
       playAnim(fighterB, "hurt-shake", 400);
-      showDamage(dmgBEl, result.dmg);
+      showDamage(dmgBEl, result.dmg, result.isCrit);
       updateHP();
       if (!checkEnd()) {
         turnCount++;
@@ -1001,7 +1223,7 @@ function onSelect(idx) {
     playAnim(fighterB, "attack-b", 260);
     setTimeout(() => {
       playAnim(fighterA, "hurt-shake", 400);
-      showDamage(dmgAEl, result.dmg);
+      showDamage(dmgBEl, result.dmg, result.isCrit);
       updateHP();
       if (!checkEnd()) {
         turnCount++;
@@ -1082,28 +1304,6 @@ function checkEnd() {
 
   return false;
 }
-function onTimeout() {
-  if (isLocked) return;
-  isLocked = true;
-  setDisabled(true);
-
-  const dmg = 20;
-  hpA -= dmg;
-  playAnim(fighterB, "attack-b", 260);
-  setTimeout(() => {
-    playAnim(fighterA, "hurt-shake", 400);
-    showDamage(dmgAEl, dmg);
-    updateHP();
-    if (!checkEnd()) {
-      turnCount++;
-      setTimeout(renderQuestion, 750);
-    }
-  }, 150);
-
-  const rightAns = currentQuestion.options[currentQuestion.correctIndex];
-  logEl.textContent = `Hết 5s! Đáp án là ${rightAns} — ${selectedB.shortName} phản công!`;
-}
-
 function startTimer() {
   stopTimer();
   startTime = performance.now();
@@ -1508,11 +1708,16 @@ async function handleSaveScore() {
     return;
   }
 
-  const playerName = ((inputEl && inputEl.value) || (selectedA && selectedA.shortName) || "Người chơi").trim();
+  const playerName = (
+    (inputEl && inputEl.value) ||
+    (selectedA && selectedA.shortName) ||
+    "Người chơi"
+  ).trim();
+
   if (saveBtn) saveBtn.disabled = true;
   if (statusEl) statusEl.textContent = "Đang gửi điểm lên bảng xếp hạng...";
 
-const res = await submitScoreOnline({
+  const res = await submitScoreOnline({
     playerName,
     fighterName: (selectedA && selectedA.shortName) || "Unknown",
     score: currentScore,
@@ -1530,9 +1735,11 @@ const res = await submitScoreOnline({
     await refreshWinnerLeaderboard();
   } else {
     if (saveBtn) saveBtn.disabled = false;
-    if (statusEl) statusEl.textContent = "Chưa lưu được — kiểm tra lại SUPABASE_URL, ANON_KEY hoặc quyền Supabase.";
+    if (statusEl) {
+      statusEl.textContent = "Chưa lưu được — kiểm tra lại SUPABASE_URL, ANON_KEY hoặc quyền Supabase.";
+    }
   }
-  let fxTimer = null;
+}
 
 const FX_TIMERS = { target: null, self: null };
 
@@ -1601,7 +1808,14 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 550, side = "a") {
   }, durationMs);
 }
 
-function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, baseScore = 10, side = "a" }) {
+function triggerAttackEffects({
+  attacker,
+  defender,
+  combo = 1,
+  baseDmg = null,
+  baseScore = 10,
+  side = "a"
+}) {
   const atkEff = attacker?.effect || {};
   const defEff = defender?.effect || {};
 
@@ -1619,7 +1833,10 @@ function triggerAttackEffects({ attacker, defender, combo = 1, baseDmg = null, b
   const healed = healEvery > 0 && combo > 0 && combo % healEvery === 0 ? healAmount : 0;
 
   const scoreMult = Number(atkEff.scoreMult ?? 1);
-  const gainedScore = Math.max(1, Math.round(baseScore * (Number.isFinite(scoreMult) ? scoreMult : 1)));
+  const gainedScore = Math.max(
+    1,
+    Math.round(baseScore * (Number.isFinite(scoreMult) ? scoreMult : 1))
+  );
 
   const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
   playFxOnSlot("target", attackImg, isCrit ? 650 : 500, side);
