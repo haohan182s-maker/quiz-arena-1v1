@@ -1,0 +1,339 @@
+(function initFxRenderer() {
+  const CHAR_THEME = {
+    nobita:   { color: "#38bdf8", accent: "#facc15", badge: "👓" },
+    doraemon: { color: "#0ea5e9", accent: "#ef4444", badge: "🔔" },
+    meliodas: { color: "#eab308", accent: "#1e293b", badge: "⚔️" },
+    aizen:    { color: "#a855f7", accent: "#f8fafc", badge: "✨" },
+    luffy:    { color: "#ef4444", accent: "#facc15", badge: "👒" },
+    goku:     { color: "#f97316", accent: "#1d4ed8", badge: "🔥" },
+    beerus:   { color: "#9333ea", accent: "#f59e0b", badge: "⚡" },
+    saitama:  { color: "#facc15", accent: "#dc2626", badge: "👊" }
+  };
+
+  function renderPropSvg(prop, shirtColor) {
+    if (prop === "glasses") {
+      return `
+        <circle cx="103" cy="96" r="13" fill="rgba(255,255,255,0.22)" stroke="#0f172a" stroke-width="3.2"/>
+        <circle cx="137" cy="96" r="13" fill="rgba(255,255,255,0.22)" stroke="#0f172a" stroke-width="3.2"/>
+        <line x1="116" y1="96" x2="124" y2="96" stroke="#0f172a" stroke-width="3.2"/>
+      `;
+    }
+    if (prop === "hat") {
+      return `
+        <ellipse cx="120" cy="56" rx="64" ry="12" fill="#facc15" stroke="#0f172a" stroke-width="3.5"/>
+        <path d="M84 56 Q120 20 156 56 Z" fill="#facc15" stroke="#0f172a" stroke-width="3.5"/>
+        <rect x="86" y="49" width="68" height="7" fill="#dc2626"/>
+      `;
+    }
+    if (prop === "spiky") {
+      return `
+        <polygon points="74,78 62,48 92,62 102,32 120,58 138,30 148,60 178,46 166,78" fill="#0f172a"/>
+      `;
+    }
+    if (prop === "ears") {
+      return `
+        <polygon points="76,72 56,22 98,56" fill="#7e22ce" stroke="#0f172a" stroke-width="3.5"/>
+        <polygon points="164,72 184,22 142,56" fill="#7e22ce" stroke="#0f172a" stroke-width="3.5"/>
+      `;
+    }
+    if (prop === "bell") {
+      return `
+        <circle cx="120" cy="154" r="11" fill="#facc15" stroke="#0f172a" stroke-width="3"/>
+        <line x1="110" y1="154" x2="130" y2="154" stroke="#0f172a" stroke-width="2.5"/>
+        <circle cx="120" cy="158" r="3" fill="#0f172a"/>
+      `;
+    }
+    if (prop === "sword") {
+      return `
+        <line x1="176" y1="70" x2="196" y2="220" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>
+        <line x1="172" y1="186" x2="202" y2="186" stroke="#facc15" stroke-width="5"/>
+      `;
+    }
+    if (prop === "cape") {
+      return `
+        <path d="M74 148 L42 242 L198 242 L166 148 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="3.5"/>
+      `;
+    }
+    return `<circle cx="120" cy="152" r="7" fill="${shirtColor}" stroke="#0f172a" stroke-width="2.5"/>`;
+  }
+
+  function getCharacterModelDataUrl(char) {
+    const theme = CHAR_THEME[char?.id] || { color: "#38bdf8", accent: "#ffd166", badge: "★" };
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+        <defs>
+          <radialGradient id="glow" cx="50%" cy="45%" r="50%">
+            <stop offset="0%" stop-color="${theme.color}" stop-opacity="0.55"/>
+            <stop offset="100%" stop-color="${theme.color}" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="120" cy="140" rx="95" ry="115" fill="url(#glow)"/>
+        <path d="M68 155 Q120 135 172 155 L186 245 L54 245 Z" fill="${theme.color}" stroke="#0f172a" stroke-width="4"/>
+        <path d="M98 150 L120 195 L142 150" fill="none" stroke="${theme.accent}" stroke-width="5"/>
+        <circle cx="120" cy="95" r="46" fill="#fde68a" stroke="#0f172a" stroke-width="4"/>
+        <path d="M72 86 Q120 28 168 86 Q152 54 120 56 Q88 54 72 86 Z" fill="${theme.accent}" stroke="#0f172a" stroke-width="3.5"/>
+        <circle cx="103" cy="98" r="5" fill="#0f172a"/>
+        <circle cx="137" cy="98" r="5" fill="#0f172a"/>
+        <path d="M106 116 Q120 126 134 116" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+        <text x="120" y="226" text-anchor="middle" font-size="28">${theme.badge}</text>
+        <text x="120" y="268" text-anchor="middle" font-size="18" font-weight="900" fill="#ffffff" stroke="#0f172a" stroke-width="1">${(char?.shortName || "").toUpperCase()}</text>
+      </svg>
+    `.trim();
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+
+  function getCharVisualSrc(char) {
+    return char && typeof char.img === "string" && char.img.trim() !== ""
+      ? char.img.trim()
+      : getCharacterModelDataUrl(char);
+  }
+
+  const ARENA_FALLBACK_IMG =
+    (Array.isArray(window.CHARACTERS) &&
+      window.CHARACTERS.find((c) => c.battleImg && !String(c.battleImg).startsWith("..."))?.battleImg) ||
+    (Array.isArray(window.CHARACTERS) && window.CHARACTERS[0]?.img) ||
+    "";
+
+  function getSafeBattleImg(char) {
+    const candidates = [char?.battleImg, char?.img, ARENA_FALLBACK_IMG];
+    for (const raw of candidates) {
+      const s = String(raw || "").trim();
+      if (s && s !== "..." && !s.startsWith("...") && !s.includes("${")) {
+        return s;
+      }
+    }
+    return "";
+  }
+
+  function bindSafeImage(imgEl, char) {
+    if (!imgEl) return;
+    const targetSrc = getSafeBattleImg(char);
+    imgEl.onerror = () => {
+      if (ARENA_FALLBACK_IMG && imgEl.src !== ARENA_FALLBACK_IMG) {
+        imgEl.src = ARENA_FALLBACK_IMG;
+      } else {
+        imgEl.style.visibility = "hidden";
+      }
+    };
+    imgEl.style.visibility = "";
+    if (targetSrc) {
+      imgEl.src = targetSrc;
+    } else {
+      imgEl.style.visibility = "hidden";
+    }
+  }
+
+  function applyArenaFighterImages() {
+    const charA = typeof selectedA !== "undefined" ? selectedA : window.selectedA;
+    const charB = typeof selectedB !== "undefined" ? selectedB : window.selectedB;
+
+    const imgA =
+      document.getElementById("fighter-a-img") ||
+      document.getElementById("img-a") ||
+      document.getElementById("arena-img-a") ||
+      document.querySelector('img[alt*="Fighter A" i], img[alt*="Phe A" i], [data-fighter="A"] img');
+
+    const imgB =
+      document.getElementById("fighter-b-img") ||
+      document.getElementById("img-b") ||
+      document.getElementById("arena-img-b") ||
+      document.querySelector('img[alt*="Fighter B" i], img[alt*="Phe B" i], [data-fighter="B"] img');
+
+    bindSafeImage(imgA, charA);
+    bindSafeImage(imgB, charB);
+  }
+
+  window.FX_TIMERS = window.FX_TIMERS || { target: null, self: null };
+
+  function ensureFxElements() {
+    const host =
+      document.querySelector(".fighters-stage") ||
+      document.querySelector(".arena") ||
+      document.body;
+
+    if (host && getComputedStyle(host).position === "static") {
+      host.style.position = "relative";
+    }
+
+    let targetEl = document.getElementById("fx-target-img");
+    if (!targetEl && host) {
+      targetEl = document.createElement("img");
+      targetEl.id = "fx-target-img";
+      targetEl.className = "fx-layer";
+      targetEl.alt = "";
+      host.appendChild(targetEl);
+    }
+
+    let selfEl = document.getElementById("fx-self-img");
+    if (!selfEl && host) {
+      selfEl = document.createElement("img");
+      selfEl.id = "fx-self-img";
+      selfEl.className = "fx-layer fx-layer--self";
+      selfEl.alt = "";
+      host.appendChild(selfEl);
+    }
+
+    return { targetEl, selfEl };
+  }
+
+  function getFighterEffectImg(fighter, type = "hit") {
+    const eff = fighter?.effect || {};
+    const shared = window.EFFECT_ASSETS || {};
+
+    if (type === "crit") {
+      return eff.critImg || eff.effectImg || shared.crit || shared.hit || "";
+    }
+    if (type === "heal") {
+      return eff.healImg || shared.heal || "";
+    }
+    return eff.effectImg || eff.hitImg || shared.hit || "";
+  }
+
+  function clearAllFx() {
+    clearTimeout(window.FX_TIMERS.target);
+    clearTimeout(window.FX_TIMERS.self);
+    window.FX_TIMERS.target = null;
+    window.FX_TIMERS.self = null;
+
+    const { targetEl, selfEl } = ensureFxElements();
+   [targetEl, selfEl].forEach((el) => {
+      if (!el) return;
+      el.classList.remove("is-show", "fx-fly-a", "fx-fly-b", "fx-layer--crit");
+    });
+  }
+
+  function preloadFighterEffects(fighter) {
+    const eff = fighter?.effect || {};
+    const shared = window.EFFECT_ASSETS || {};
+    const urls = [
+      eff.effectImg,
+      eff.hitImg,
+      eff.critImg,
+      eff.healImg,
+      shared.hit,
+      shared.crit,
+      shared.heal
+    ].filter((u) => typeof u === "string" && u.trim() !== "");
+
+    urls.forEach((url) => {
+      const img = new Image();
+      img.src = url.trim();
+    });
+  }
+  function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = false) {
+    const host =
+      document.querySelector(".fighters-stage") ||
+      document.querySelector(".arena") ||
+      document.body;
+    if (!host) return;
+
+    if (getComputedStyle(host).position === "static") {
+      host.style.position = "relative";
+    }
+
+    const slotId = slotKey === "self" ? "fx-self-img" : "fx-target-img";
+    const extraCls = slotKey === "self" ? "fx-layer--self" : "";
+
+    clearTimeout(window.FX_TIMERS[slotKey]);
+
+    const oldEl = document.getElementById(slotId);
+    if (oldEl) oldEl.remove();
+
+    if (!imgUrl) return;
+
+    const freshEl = document.createElement("img");
+    freshEl.id = slotId;
+    freshEl.className = `fx-layer ${extraCls} ${isCrit ? "fx-layer--crit" : ""}`.trim();
+    freshEl.alt = "";
+    freshEl.src = imgUrl;
+
+    if (slotKey === "target") {
+      freshEl.classList.add(side === "b" ? "fx-fly-b" : "fx-fly-a");
+    }
+
+    host.appendChild(freshEl);
+
+    const showNow = () => {
+      requestAnimationFrame(() => {
+        freshEl.classList.add("is-show");
+      });
+    };
+
+    if (typeof freshEl.decode === "function") {
+      freshEl.decode().then(showNow).catch(showNow);
+    } else {
+      freshEl.onload = showNow;
+      freshEl.onerror = showNow;
+    }
+
+    window.FX_TIMERS[slotKey] = setTimeout(() => {
+      freshEl.classList.remove("is-show", "fx-fly-a", "fx-fly-b", "fx-layer--crit");
+      freshEl.remove();
+    }, durationMs);
+  }
+
+  function triggerAttackEffects({
+    attacker,
+    defender,
+    combo = 1,
+    baseDmg = null,
+    baseScore = 10,
+    side = "a"
+  }) {
+    const atkEff = attacker?.effect || {};
+    const defEff = defender?.effect || {};
+
+    const rawAtk = Number(baseDmg ?? attacker?.atk ?? 20);
+    const critEvery = Number(atkEff.critEveryCombo ?? 0);
+    const critMult = Number(atkEff.critMult ?? 1.4);
+    const isCrit = critEvery > 0 && combo > 0 && combo % critEvery === 0;
+
+    let dmg = isCrit ? rawAtk * critMult : rawAtk;
+    const reduction = Math.min(0.8, Math.max(0, Number(defEff.damageReduction ?? 0)));
+    dmg = Math.max(1, Math.round(dmg * (1 - reduction)));
+
+    const healEvery = Number(atkEff.healEveryCombo ?? 0);
+    const healAmount = Number(atkEff.healAmount ?? 0);
+    const healed = healEvery > 0 && combo > 0 && combo % healEvery === 0 ? healAmount : 0;
+
+    const scoreMult = Number(atkEff.scoreMult ?? 1);
+    const numericBaseScore = Number(baseScore) || 0;
+    const gainedScore =
+      numericBaseScore > 0
+        ? Math.max(1, Math.round(numericBaseScore * (Number.isFinite(scoreMult) ? scoreMult : 1)))
+        : 0;
+
+    const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
+    console.log("[FX DEBUG]", {
+      attackerId: attacker?.id,
+      isCrit,
+      attackImg,
+      effectObj: attacker?.effect,
+      sharedFx: window.EFFECT_ASSETS
+    });
+    const hitDurationMs = isCrit ? 1200 : 950;
+    playFxOnSlot("target", attackImg, hitDurationMs, side, isCrit);
+
+    if (healed > 0) {
+      const healImg = getFighterEffectImg(attacker, "heal");
+      playFxOnSlot("self", healImg, 900, side, false);
+    }
+
+    return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
+  }
+
+  window.renderPropSvg = renderPropSvg;
+  window.getCharacterModelDataUrl = getCharacterModelDataUrl;
+  window.getCharVisualSrc = getCharVisualSrc;
+  window.getSafeBattleImg = getSafeBattleImg;
+  window.bindSafeImage = bindSafeImage;
+  window.applyArenaFighterImages = applyArenaFighterImages;
+  window.ensureFxElements = ensureFxElements;
+  window.getFighterEffectImg = getFighterEffectImg;
+  window.clearAllFx = clearAllFx;
+  window.preloadFighterEffects = preloadFighterEffects;
+  window.playFxOnSlot = playFxOnSlot;
+  window.triggerAttackEffects = triggerAttackEffects;
+  window.playFxOnSlot = playFxOnSlot;
+window.triggerAttackEffects = triggerAttackEffects;
+})();

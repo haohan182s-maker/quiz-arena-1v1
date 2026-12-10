@@ -1,7 +1,42 @@
 let currentScore = 0;
 let currentCombo = 0;
+let enemyCombo = 0;
 let maxComboInMatch = 0;
 let scoreSavedThisMatch = false;
+let isMatchEnded = false;
+let hasRewardedThisMatch = false;
+let gameDifficulty = window.gameDifficulty || "easy";
+let timerId = null;
+
+const selectScreen = document.getElementById("char-select-screen");
+const pickAList = document.getElementById("pick-a-list");
+const pickBList = document.getElementById("pick-b-list");
+const hpAText = document.getElementById("hp-a-text");
+const hpBText = document.getElementById("hp-b-text");
+const hpABar = document.getElementById("hp-a-bar");
+const hpBBar = document.getElementById("hp-b-bar");
+const dmgAEl = document.getElementById("dmg-a");
+const dmgBEl = document.getElementById("dmg-b");
+
+const timerText = document.getElementById("timer-text");
+const timerFill = document.getElementById("timer-fill");
+const qEl = document.getElementById("question-text");
+const ansBox = document.getElementById("answers-box");
+const logEl = document.getElementById("status-log");
+
+const winnerOverlay = document.getElementById("winner-overlay");
+const winnerTitle = document.getElementById("winner-title");
+const winnerSub = document.getElementById("winner-sub");
+const restartBtn = document.getElementById("restart-btn");
+
+const fighters = document.querySelectorAll(".fighter");
+const fighterA = document.querySelector(".player-a") || fighters[0];
+const fighterB = document.querySelector(".player-b") || fighters[1];
+const imgA = fighterA ? fighterA.querySelector(".char-img") : null;
+const imgB = fighterB ? fighterB.querySelector(".char-img") : null;
+const nameTagA = fighterA ? fighterA.querySelector(".name-tag") : null;
+const nameTagB = fighterB ? fighterB.querySelector(".name-tag") : null;
+window.gameDifficulty = gameDifficulty;
 function executeStrike({
   attacker,
   defender,
@@ -75,212 +110,6 @@ function executeStrike({
 
   return result;
 }
-const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-let sharedAudioCtx = null;
-let audioUserUnlocked = false;
-
-function getUnlockedAudioContext() {
-  if (!AudioCtxClass || !audioUserUnlocked) return null;
-  if (!sharedAudioCtx) {
-    sharedAudioCtx = new AudioCtxClass();
-  }
-  if (sharedAudioCtx.state === "suspended") {
-    sharedAudioCtx.resume().catch(() => {});
-  }
-  return sharedAudioCtx;
-}
-
-function unlockGameAudio() {
-  audioUserUnlocked = true;
-  const ctx = getUnlockedAudioContext();
-  if (ctx && ctx.state === "suspended") {
-    ctx.resume().catch(() => {});
-  }
-  if (typeof bgm !== "undefined" && bgm && typeof bgm.onUserGesture === "function") {
-    bgm.onUserGesture();
-  }
-}
-
-["pointerdown", "keydown", "touchstart"].forEach((evtName) => {
-  window.addEventListener(evtName, unlockGameAudio, { passive: true });
-});
-
-const sfx = (() => {
-  let muted = false;
-
-  function ensureCtx() {
-    if (muted || !audioUserUnlocked) return null;
-    const c = getUnlockedAudioContext();
-    if (!c || c.state !== "running") return null;
-    return c;
-  }
-
-  function envTone({
-    freq = 440,
-    endFreq = null,
-    duration = 0.16,
-    type = "triangle",
-    gainPeak = 0.14,
-    delay = 0
-  }) {
-    const c = ensureCtx();
-    if (!c) return;
-
-    const start = c.currentTime + delay;
-    const stop = start + duration;
-
-    const osc = c.createOscillator();
-    const gain = c.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    if (endFreq && endFreq > 0) {
-      osc.frequency.exponentialRampToValueAtTime(endFreq, stop);
-    }
-
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(gainPeak, start + Math.min(0.015, duration * 0.2));
-    gain.gain.exponentialRampToValueAtTime(0.0001, stop);
-
-    osc.connect(gain);
-    gain.connect(c.destination);
-
-    osc.start(start);
-    osc.stop(stop + 0.02);
-  }
-
-  function noiseBurst({ duration = 0.12, gainPeak = 0.09, filterFreq = 1400, delay = 0 }) {
-    const c = ensureCtx();
-    if (!c) return;
-
-    const sampleCount = Math.max(1, Math.floor(c.sampleRate * duration));
-    const buffer = c.createBuffer(1, sampleCount, c.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < sampleCount; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
-    }
-
-    const src = c.createBufferSource();
-    src.buffer = buffer;
-
-    const filter = c.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(filterFreq, c.currentTime + delay);
-    filter.Q.value = 1.4;
-
-    const gain = c.createGain();
-    const start = c.currentTime + delay;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(gainPeak, start + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(c.destination);
-
-    src.start(start);
-    src.stop(start + duration + 0.02);
-  }
-
- // Tiếng chưởng / đòn đánh trúng (có punch trầm + lực va chạm chắc hơn)
-  function hit(charId = "") {
-    const pitchMap = {
-      nobita: 1.05,
-      doraemon: 1.1,
-      meliodas: 0.9,
-      aizen: 1.15,
-      luffy: 0.85,
-      goku: 0.96,
-      beerus: 0.8,
-      saitama: 0.7
-    };
-    const p = pitchMap[charId] || 1;
-
-    // 1. Cú đấm trầm (thump) tạo lực nặng
-    envTone({
-      freq: 155 * p,
-      endFreq: 38,
-      duration: 0.18,
-      type: "sine",
-      gainPeak: 2.5
-    });
-
-    // 2. Thân đòn đánh chắc tay
-    envTone({
-      freq: 230 * p,
-      endFreq: 64 * p,
-      duration: 0.15,
-      type: "triangle",
-      gainPeak: 2.5
-    });
-
-    // 3. Tiếng va chạm / chém gió gọn
-    noiseBurst({
-      duration: 0.12,
-      gainPeak: 2.5,
-      filterFreq: 1850 * p
-    });
-  }
-  function crit(charId = "") {
-    const p = charId === "saitama" || charId === "beerus" ? 0.85 : 1.05;
-    noiseBurst({ duration: 0.18, gainPeak: 0.14, filterFreq: 2200 * p });
-    envTone({
-      freq: 190 * p,
-      endFreq: 48 * p,
-      duration: 0.24,
-      type: "sawtooth",
-      gainPeak: 3
-    });
-    envTone({
-      freq: 520 * p,
-      endFreq: 980 * p,
-      duration: 0.14,
-      type: "square",
-      gainPeak: 3,
-      delay: 0.04
-    });
-    envTone({
-      freq: 784,
-      endFreq: 1046.5,
-      duration: 0.16,
-      type: "triangle",
-      gainPeak: 3,
-      delay: 0.09
-    });
-  }
-
-  function heal() {
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((n, idx) => {
-      envTone({
-        freq: n,
-        endFreq: n * 1.02,
-        duration: 0.12,
-        type: "sine",
-        gainPeak: 2.5,
-        delay: idx * 0.055
-      });
-    });
-  }
-
-  function hurt() {
-    envTone({
-      freq: 210,
-      endFreq: 68,
-      duration: 0.2,
-      type: "sawtooth",
-      gainPeak: 3.0
-    });
-    envTone({
-      freq: 145,
-      endFreq: 55,
-      duration: 0.18,
-      type: "triangle",
-      gainPeak:3.0,
-      delay: 0.06
-    });
-  }
-
   function end(won = true) {
     if (won) {
       const fanfare = [523.25, 659.25, 783.99, 1046.5];
@@ -308,34 +137,7 @@ const sfx = (() => {
       });
     }
   }
-
-  function setMuted(v) {
-    muted = Boolean(v);
-  }
-
-  function isMuted() {
-    return muted;
-  }
-
-  return { hit, crit, heal, hurt, end, setMuted, isMuted };
-})();
-
-window.sfx = sfx;
-
-const bgm = (() => {
-  const TRACK_LIST = [
-  "./bgm-battle.mp3"
-  // Khi tải thêm bài khác vào cùng thư mục assets, thêm tiếp vào đây:
-  // "./ten-bai-nhac-2.mp3",
-  // "./ten-bai-nhac-3.mp3"
-];
-
-  let audio = null;
-  let enabled = true;
-  let shouldPlay = false;
-  let volume = 0.18;
-  let lastIndex = -1;
-
+  
   function pickRandomTrack() {
     if (!TRACK_LIST.length) return "";
     if (TRACK_LIST.length === 1) return TRACK_LIST[0];
@@ -403,11 +205,6 @@ const bgm = (() => {
       start(false);
     }
   }
-
-  return { start, stop, pause, resume, setVolume, setEnabled, onUserGesture };
-})();
-
-window.bgm = bgm;
 const CHARACTERS = Array.isArray(window.CHARACTERS) ? window.CHARACTERS : [];
 // Danh sách nhân vật — thay link img bằng link ảnh trực tiếp của bạn
 function renderPropSvg(prop, shirtColor) {
@@ -531,38 +328,8 @@ let turnCount = 0;
 let currentQuestion = null;
 
 const QUESTION_TIME_MS = 20000;;
-let timerId = null;
 let startTime = 0;
 let isLocked = true; // Chờ chọn nhân vật xong mới mở khóa
-
-const selectScreen = document.getElementById("char-select-screen");
-const pickAList = document.getElementById("pick-a-list");
-const pickBList = document.getElementById("pick-b-list");
-const hpAText = document.getElementById("hp-a-text");
-const hpBText = document.getElementById("hp-b-text");
-const hpABar = document.getElementById("hp-a-bar");
-const hpBBar = document.getElementById("hp-b-bar");
-const dmgAEl = document.getElementById("dmg-a");
-const dmgBEl = document.getElementById("dmg-b");
-
-const timerText = document.getElementById("timer-text");
-const timerFill = document.getElementById("timer-fill");
-const qEl = document.getElementById("question-text");
-const ansBox = document.getElementById("answers-box");
-const logEl = document.getElementById("status-log");
-
-const winnerOverlay = document.getElementById("winner-overlay");
-const winnerTitle = document.getElementById("winner-title");
-const winnerSub = document.getElementById("winner-sub");
-const restartBtn = document.getElementById("restart-btn");
-
-const fighters = document.querySelectorAll(".fighter");
-const fighterA = document.querySelector(".player-a") || fighters[0];
-const fighterB = document.querySelector(".player-b") || fighters[1];
-const imgA = fighterA ? fighterA.querySelector(".char-img") : null;
-const imgB = fighterB ? fighterB.querySelector(".char-img") : null;
-const nameTagA = fighterA ? fighterA.querySelector(".name-tag") : null;
-const nameTagB = fighterB ? fighterB.querySelector(".name-tag") : null;
 document.addEventListener("DOMContentLoaded", () => {
   const btnStart = document.getElementById("start-battle-btn");
   if (btnStart) {
@@ -588,7 +355,10 @@ function safeEnterBattle(e) {
     if (typeof currentCombo !== "undefined") currentCombo = 0;
     if (typeof maxComboInMatch !== "undefined") maxComboInMatch = 0;
     if (typeof enemyCombo !== "undefined") enemyCombo = 0;
-    if (typeof isMatchEnded !== "undefined") isMatchEnded = false;
+    if (typeof isMatchEnded !== "undefined") {
+  isMatchEnded = false;
+}
+window.isMatchEnded = false;
 
     if (typeof updateScoreUI === "function") updateScoreUI();
 
@@ -740,49 +510,8 @@ function openCharacterSelect() {
   if (selectScreen) selectScreen.classList.remove("hidden");
 }
 
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randInt(0, i);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function gcd(a, b) {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-function simplifyFrac(num, den) {
-  if (den < 0) {
-    num = -num;
-    den = -den;
-  }
-  const g = gcd(num, den);
-  return { n: num / g, d: den / g };
-}
-
-function formatFrac(f) {
-  if (f.d === 1) return `${f.n}`;
-  return `${f.n}/${f.d}`;
-}
-
-function fracKey(f) {
-  const s = simplifyFrac(f.n, f.d);
-  return `${s.n}/${s.d}`;
-}
-
-let gameDifficulty = "easy"; // "easy" (x1 điểm) | "hard" (x2 điểm)
+gameDifficulty = window.gameDifficulty || gameDifficulty || "easy";
+window.gameDifficulty = gameDifficulty;
 
 function getDifficultyMult() {
   return gameDifficulty === "hard" ? 2 : 1;
@@ -790,319 +519,44 @@ function getDifficultyMult() {
 
 function setDifficulty(mode) {
   gameDifficulty = mode === "hard" ? "hard" : "easy";
+  window.gameDifficulty = gameDifficulty;
+
   const easyBtn = document.getElementById("diff-easy-btn");
   const hardBtn = document.getElementById("diff-hard-btn");
 
   if (easyBtn) easyBtn.classList.toggle("active", gameDifficulty === "easy");
   if (hardBtn) hardBtn.classList.toggle("active", gameDifficulty === "hard");
 }
-
 window.setDifficulty = setDifficulty;
-
-function generateEasyArithmeticQuestion() {
-  const op = randInt(1, 4); // 1: +, 2: -, 3: *, 4: /
-
-  let text = "";
-  let answer = 0;
-  const distractors = new Set();
-
-  if (op === 1) {
-    const a = randInt(5, 45);
-    const b = randInt(5, 45);
-    answer = a + b;
-    text = `${a} + ${b} = ?`;
-  } else if (op === 2) {
-    const a = randInt(15, 70);
-    const b = randInt(5, a); // luôn >= 0 cho dễ nhẩm
-    answer = a - b;
-    text = `${a} - ${b} = ?`;
-  } else if (op === 3) {
-    const a = randInt(2, 12);
-    const b = randInt(2, 10);
-    answer = a * b;
-    text = `${a} × ${b} = ?`;
-  } else {
-    const b = randInt(2, 10);
-    const ans = randInt(2, 12);
-    const a = b * ans; // chia hết 100%
-    answer = ans;
-    text = `${a} : ${b} = ?`;
-  }
-
-  const ansStr = String(answer);
-  const candidates = [
-    answer + 1,
-    answer - 1,
-    answer + 2,
-    answer - 2,
-    answer + 10,
-    Math.max(0, answer - 10)
-  ];
-
-  for (const c of candidates) {
-    if (distractors.size >= 3) break;
-    if (c !== answer && String(c) !== ansStr) {
-      distractors.add(String(c));
-    }
-  }
-
-  while (distractors.size < 3) {
-    const r = answer + randInt(-12, 12);
-    if (r !== answer && String(r) !== ansStr) {
-      distractors.add(String(r));
-    }
-  }
-
-  const options = shuffle([ansStr, ...distractors]);
-  return {
-    text,
-    options,
-    correctIndex: options.indexOf(ansStr)
-  };
-}
-
-function generateEasyArithmeticQuestion() {
-  const op = randInt(1, 4); // 1: +, 2: -, 3: *, 4: /
-
-  let questionText = "";
-  let correctValue = 0;
-  const wrongSet = new Set();
-
-  if (op === 1) {
-    const a = randInt(5, 45);
-    const b = randInt(5, 45);
-    correctValue = a + b;
-    questionText = `${a} + ${b} = ?`;
-  } else if (op === 2) {
-    const b = randInt(5, 45);
-    const diff = randInt(1, 45);
-    const a = b + diff;
-    correctValue = diff;
-    questionText = `${a} - ${b} = ?`;
-  } else if (op === 3) {
-    const a = randInt(2, 12);
-    const b = randInt(2, 10);
-    correctValue = a * b;
-    questionText = `${a} × ${b} = ?`;
-  } else {
-    const divisor = randInt(2, 10);
-    const quotient = randInt(2, 12);
-    const dividend = divisor * quotient;
-    correctValue = quotient;
-    questionText = `${dividend} : ${divisor} = ?`;
-  }
-
-  const rightLabel = String(correctValue);
-  const candidates = [
-    correctValue + 1,
-    correctValue - 1,
-    correctValue + 2,
-    correctValue - 2,
-    correctValue + 10,
-    Math.max(0, correctValue - 10)
-  ];
-
-  for (const val of candidates) {
-    if (wrongSet.size >= 3) break;
-    const strVal = String(val);
-    if (val !== correctValue && strVal !== rightLabel) {
-      wrongSet.add(strVal);
-    }
-  }
-
-  while (wrongSet.size < 3) {
-    const randVal = correctValue + randInt(-12, 12);
-    const strVal = String(randVal);
-    if (randVal !== correctValue && strVal !== rightLabel) {
-      wrongSet.add(strVal);
-    }
-  }
-
-  const options = shuffle([rightLabel, ...wrongSet]);
-  return {
-    text: questionText,
-    options,
-    correctIndex: options.indexOf(rightLabel)
-  };
-}
-
-function generateHardFractionQuestion() {
-  const mode = randInt(1, 4);
-
-  // Dạng 1: Tìm x (cộng hoặc trừ phân số cùng mẫu nhỏ 2..5)
-  if (mode === 1) {
-    const den = randInt(2, 5);
-    const isPlus = randInt(0, 1) === 0;
-
-    if (isPlus) {
-      const aNum = randInt(1, den + 2);
-      const xNum = randInt(1, den + 3);
-      const sumNum = aNum + xNum;
-
-      const fA = simplifyFrac(aNum, den);
-      const fX = simplifyFrac(xNum, den);
-      const fSum = simplifyFrac(sumNum, den);
-
-      const rightLabel = formatFrac(fX);
-      const optionMap = new Map();
-      optionMap.set(fracKey(fX), rightLabel);
-
-      const distractors = [
-        simplifyFrac(xNum + 1, den),
-        simplifyFrac(Math.max(0, xNum - 1), den),
-        simplifyFrac(sumNum, den)
-      ];
-
-      for (const d of distractors) {
-        if (optionMap.size >= 4) break;
-        const k = fracKey(d);
-        if (!optionMap.has(k)) optionMap.set(k, formatFrac(d));
-      }
-
-      while (optionMap.size < 4) {
-        const randF = simplifyFrac(randInt(1, 9), den);
-        const k = fracKey(randF);
-        if (!optionMap.has(k)) optionMap.set(k, formatFrac(randF));
-      }
-
-      const options = shuffle([...optionMap.values()]);
-      return {
-        text: `Tìm x: x + ${formatFrac(fA)} = ${formatFrac(fSum)}`,
-        options,
-        correctIndex: options.indexOf(rightLabel)
-      };
-    } else {
-      const subNum = randInt(1, den + 2);
-      const rhsNum = randInt(1, den + 2);
-      const xNum = subNum + rhsNum; // x - sub = rhs => x = sub + rhs
-
-      const fSub = simplifyFrac(subNum, den);
-      const fRhs = simplifyFrac(rhsNum, den);
-      const fX = simplifyFrac(xNum, den);
-
-      const rightLabel = formatFrac(fX);
-      const optionMap = new Map();
-      optionMap.set(fracKey(fX), rightLabel);
-
-      const distractors = [
-        simplifyFrac(rhsNum, den),
-        simplifyFrac(Math.max(0, xNum - 1), den),
-        simplifyFrac(xNum + 1, den),
-        simplifyFrac(Math.abs(xNum - subNum), den)
-      ];
-
-      for (const d of distractors) {
-        if (optionMap.size >= 4) break;
-        const k = fracKey(d);
-        if (!optionMap.has(k)) optionMap.set(k, formatFrac(d));
-      }
-
-      while (optionMap.size < 4) {
-        const randF = simplifyFrac(randInt(1, 9), den);
-        const k = fracKey(randF);
-        if (!optionMap.has(k)) optionMap.set(k, formatFrac(randF));
-      }
-
-      const options = shuffle([...optionMap.values()]);
-      return {
-        text: `Tìm x: x - ${formatFrac(fSub)} = ${formatFrac(fRhs)}`,
-        options,
-        correctIndex: options.indexOf(rightLabel)
-      };
-    }
-  }
-
-  // Dạng 2, 3, 4: Cộng / Trừ / Nhân hai phân số
-  const d1 = randInt(2, 5);
-  const n1 = randInt(1, d1 + 1);
-  const d2 = randInt(2, 5);
-  const n2 = randInt(1, d2 + 1);
-
-  const f1 = simplifyFrac(n1, d1);
-  const f2 = simplifyFrac(n2, d2);
-
-  let leftFrac = f1;
-  let rightFrac = f2;
-  let resFrac;
-  let opSymbol;
-
-  if (mode === 2) {
-    opSymbol = "+";
-    resFrac = simplifyFrac(f1.n * f2.d + f2.n * f1.d, f1.d * f2.d);
-  } else if (mode === 3) {
-    opSymbol = "-";
-    const val1 = f1.n / f1.d;
-    const val2 = f2.n / f2.d;
-    if (val1 >= val2) {
-      resFrac = simplifyFrac(f1.n * f2.d - f2.n * f1.d, f1.d * f2.d);
-    } else {
-      leftFrac = f2;
-      rightFrac = f1;
-      resFrac = simplifyFrac(f2.n * f1.d - f1.n * f2.d, f2.d * f1.d);
-    }
-  } else {
-    opSymbol = "×";
-    resFrac = simplifyFrac(f1.n * f2.n, f1.d * f2.d);
-  }
-
-  const rightLabel = formatFrac(resFrac);
-  const optionMap = new Map();
-  optionMap.set(fracKey(resFrac), rightLabel);
-
-  const distractors = [
-    simplifyFrac(leftFrac.n + rightFrac.n, leftFrac.d + rightFrac.d),
-    simplifyFrac(resFrac.n + 1, resFrac.d),
-    simplifyFrac(Math.max(0, resFrac.n - 1), resFrac.d),
-    simplifyFrac(resFrac.n, Math.max(2, resFrac.d + 1))
-  ];
-
-  for (const d of distractors) {
-    if (optionMap.size >= 4) break;
-    const k = fracKey(d);
-    if (!optionMap.has(k)) optionMap.set(k, formatFrac(d));
-  }
-
-  while (optionMap.size < 4) {
-    const fallback = simplifyFrac(randInt(1, 9), randInt(2, 6));
-    const k = fracKey(fallback);
-    if (!optionMap.has(k)) optionMap.set(k, formatFrac(fallback));
-  }
-
-  const options = shuffle([...optionMap.values()]);
-  return {
-    text: `${formatFrac(leftFrac)} ${opSymbol} ${formatFrac(rightFrac)} = ?`,
-    options,
-    correctIndex: options.indexOf(rightLabel)
-  };
-}
-
-function generateGrade6Question() {
-  if (typeof gameDifficulty !== "undefined" && gameDifficulty === "hard") {
-    return generateHardFractionQuestion();
-  }
-  return generateEasyArithmeticQuestion();
-}
 function startTimer(customMs = null) {
   stopTimer();
   const bonusMs = Math.max(0, Number(selectedA?.effect?.bonusTimeSec || 0)) * 1000;
-  const totalMs = Math.max(1000, Number(customMs ?? QUESTION_TIME_MS) + bonusMs);
+  const baseMs = customMs ?? QUESTION_TIME_MS;
+  const totalMs = Math.max(1000, Number(baseMs) + bonusMs);
 
   startTime = performance.now();
-  timerFill.style.width = "100%";
-  timerFill.classList.remove("danger");
-  if (timerText) timerText.textContent = (totalMs / 1000).toFixed(1) + "s";
+  if (timerFill) {
+    timerFill.style.width = "100%";
+    timerFill.classList.remove("danger");
+  }
+  if (timerText) {
+    timerText.textContent = (totalMs / 1000).toFixed(1) + "s";
+  }
 
   timerId = setInterval(() => {
-    if (isLocked) return;
+    if (isLocked || (typeof isPaused !== "undefined" && isPaused)) return;
     const elapsed = performance.now() - startTime;
     const remain = Math.max(0, totalMs - elapsed);
     const pct = (remain / totalMs) * 100;
 
-    timerFill.style.width = pct.toFixed(1) + "%";
-    if (timerText) timerText.textContent = (remain / 1000).toFixed(1) + "s";
-
-    if (remain <= 3000) {
-      timerFill.classList.add("danger");
+    if (timerFill) {
+      timerFill.style.width = pct.toFixed(1) + "%";
+      if (remain <= 3000) {
+        timerFill.classList.add("danger");
+      }
+    }
+    if (timerText) {
+      timerText.textContent = (remain / 1000).toFixed(1) + "s";
     }
     if (remain <= 0) {
       stopTimer();
@@ -1360,11 +814,6 @@ function showWinner(title, sub) {
   if (winnerSub) winnerSub.textContent = sub;
   if (winnerOverlay) winnerOverlay.classList.remove("hidden");
 }
-
-let isMatchEnded = false;
-
-let hasRewardedThisMatch = false;
-
 function checkEnd() {
   if (isMatchEnded) return true;
 
@@ -1432,33 +881,39 @@ function finishMatch(won, title, sub) {
     rewardGachaAfterMatch(Boolean(won), currentScore, currentMaxCombo, currentDiff);
   }
 }
+const GACHA_STORAGE_KEY = "quiz_battle_gacha_v1";
+let currentMatchToken = 1;
+let lastRewardedMatchToken = null;
 
-function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy") {
-  const GACHA_KEY = "quiz_battle_gacha_v1";
+function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy", matchToken = currentMatchToken) {
+  if (lastRewardedMatchToken === matchToken) {
+    return null;
+  }
+  lastRewardedMatchToken = matchToken;
+
   try {
-    const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null") || {
+    const raw = JSON.parse(localStorage.getItem(GACHA_STORAGE_KEY) || "null") || {
       coins: 250,
       tickets: 2,
       unlocked: ["nobita", "doraemon", "luffy"],
       stars: {}
     };
 
-    // Thắng +80 Pts, thua vẫn được +35 Pts để tích lũy quay Gacha
     const basePts = won ? 80 : 35;
-    const scoreBonus = Math.floor(Math.max(0, score) / 25);
-    const comboBonus = Math.max(0, maxCombo) * 10;
-    const diffMult = (difficulty || "").toLowerCase() === "hard" ? 1.5 : 1;
+    const scoreBonus = Math.floor(Math.max(0, Number(score) || 0) / 25);
+    const comboBonus = Math.max(0, Number(maxCombo) || 0) * 10;
+    const diffMult = String(difficulty || "").toLowerCase() === "hard" ? 1.5 : 1;
 
     const earnedPts = Math.round((basePts + scoreBonus + comboBonus) * diffMult);
-    raw.coins = (typeof raw.coins === "number" ? raw.coins : 0) + earnedPts;
+    raw.coins = (Number(raw.coins) || 0) + earnedPts;
 
     let earnedTicket = false;
-    if ((won && Math.random() < 0.35) || maxCombo >= 5) {
-      raw.tickets = (typeof raw.tickets === "number" ? raw.tickets : 0) + 1;
+    if ((won && Math.random() < 0.35) || (Number(maxCombo) || 0) >= 5) {
+      raw.tickets = (Number(raw.tickets) || 0) + 1;
       earnedTicket = true;
     }
 
-    localStorage.setItem(GACHA_KEY, JSON.stringify(raw));
+    localStorage.setItem(GACHA_STORAGE_KEY, JSON.stringify(raw));
 
     const statusEl = document.getElementById("score-status");
     if (statusEl) {
@@ -1468,43 +923,9 @@ function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy"
     }
 
     return { earnedPts, earnedTicket, totalCoins: raw.coins };
-  } catch (_) {
-    return null;
-  }
-}
-function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy") {
-  const GACHA_KEY = "quiz_battle_gacha_v1";
-  try {
-    const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null") || {
-      coins: 250,
-      tickets: 2,
-      unlocked: ["nobita", "doraemon", "luffy"],
-      stars: {}
-    };
-
-    const basePts = won ? 80 : 30;
-    const scoreBonus = Math.floor(Math.max(0, score) / 25);
-    const comboBonus = Math.max(0, maxCombo) * 10;
-    const diffMult = (difficulty || "").toLowerCase() === "hard" ? 1.5 : 1;
-
-    const earnedPts = Math.round((basePts + scoreBonus + comboBonus) * diffMult);
-    raw.coins = (typeof raw.coins === "number" ? raw.coins : 0) + earnedPts;
-
-    let earnedTicket = false;
-    if ((won && Math.random() < 0.35) || maxCombo >= 5) {
-      raw.tickets = (typeof raw.tickets === "number" ? raw.tickets : 0) + 1;
-      earnedTicket = true;
-    }
-
-    localStorage.setItem(GACHA_KEY, JSON.stringify(raw));
-
-    const statusEl = document.getElementById("score-status");
-    if (statusEl) {
-      statusEl.textContent = `+${earnedPts} Pts Gacha${earnedTicket ? " và +1 Vé quay!" : "!"} (Tổng: ${raw.coins} Pts)`;
-    }
-
-    return { earnedPts, earnedTicket, totalCoins: raw.coins };
-  } catch (_) {
+  } catch (err) {
+    lastRewardedMatchToken = null;
+    console.error("Lỗi cộng Pts Gacha:", err);
     return null;
   }
 }
@@ -1533,48 +954,49 @@ function resetMatchStats() {
     updateScoreUI();
   }
 }
-function startTimer() {
-  stopTimer();
-  startTime = performance.now();
-  timerFill.style.width = "100%";
-  timerFill.classList.remove("danger");
-  timerText.textContent = "5.0s";
-
-  timerId = setInterval(() => {
-    if (isLocked) return;
-    const elapsed = performance.now() - startTime;
-    const remain = Math.max(0, QUESTION_TIME_MS - elapsed);
-    const pct = (remain / QUESTION_TIME_MS) * 100;
-
-    timerFill.style.width = pct.toFixed(1) + "%";
-    timerText.textContent = (remain / 1000).toFixed(1) + "s";
-
-    if (remain <= 1500) {
-      timerFill.classList.add("danger");
-    }
-    if (remain <= 0) {
-      stopTimer();
-      onTimeout();
-    }
-  }, 50);
-}
-
-
 function renderQuestion() {
   isLocked = false;
   isPaused = false;
-  currentQuestion = generateGrade6Question();
-  qEl.textContent = `Câu ${turnCount + 1}: ${currentQuestion.text}`;
-  ansBox.innerHTML = "";
 
-  currentQuestion.options.forEach((opt, idx) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "ans-btn";
-    btn.textContent = opt;
-    btn.onclick = () => onSelect(idx);
-    ansBox.appendChild(btn);
-  });
+  const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
+  const generator =
+    typeof window.generateGrade6Question === "function"
+      ? window.generateGrade6Question
+      : typeof window.generateQuestionByDifficulty === "function"
+      ? window.generateQuestionByDifficulty
+      : typeof generateHardFractionQuestion === "function" && diff === "hard"
+      ? generateHardFractionQuestion
+      : typeof generateEasyArithmeticQuestion === "function"
+      ? generateEasyArithmeticQuestion
+      : null;
+
+  if (generator) {
+    currentQuestion = generator(diff);
+  } else {
+    // Fallback dự phòng tối thiểu để trận đấu vẫn chạy được
+    const a = Math.floor(Math.random() * 20) + 5;
+    const b = Math.floor(Math.random() * 20) + 5;
+    const ans = String(a + b);
+    const opts = [ans, String(a + b + 1), String(a + b - 1), String(a + b + 2)];
+    currentQuestion = {
+      text: `${a} + ${b} = ?`,
+      options: opts,
+      correctIndex: 0
+    };
+  }
+
+  if (qEl) qEl.textContent = `Câu ${turnCount + 1}: ${currentQuestion.text}`;
+  if (ansBox) {
+    ansBox.innerHTML = "";
+    currentQuestion.options.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ans-btn";
+      btn.textContent = opt;
+      btn.onclick = () => onSelect(idx);
+      ansBox.appendChild(btn);
+    });
+  }
 
   startTimer(QUESTION_TIME_MS);
 }
@@ -1620,50 +1042,6 @@ if (selectedB) preloadFighterEffects(selectedB);
   renderQuestion();
 }
 renderPickerButtons();
-const CHAR_THEME = {
-  nobita:   { color: "#38bdf8", accent: "#facc15", badge: "👓" },
-  doraemon: { color: "#0ea5e9", accent: "#ef4444", badge: "🔔" },
-  meliodas: { color: "#eab308", accent: "#1e293b", badge: "⚔️" },
-  aizen:    { color: "#a855f7", accent: "#f8fafc", badge: "✨" },
-  luffy:    { color: "#ef4444", accent: "#facc15", badge: "👒" },
-  goku:     { color: "#f97316", accent: "#1d4ed8", badge: "🔥" },
-  beerus:   { color: "#9333ea", accent: "#f59e0b", badge: "⚡" },
-  saitama:  { color: "#facc15", accent: "#dc2626", badge: "👊" }
-};
-
-function getCharacterModelDataUrl(char) {
-  const theme = CHAR_THEME[char.id] || { color: "#38bdf8", accent: "#ffd166", badge: "★" };
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
-      <defs>
-        <radialGradient id="glow" cx="50%" cy="45%" r="50%">
-          <stop offset="0%" stop-color="${theme.color}" stop-opacity="0.55"/>
-          <stop offset="100%" stop-color="${theme.color}" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <ellipse cx="120" cy="140" rx="95" ry="115" fill="url(#glow)"/>
-      <!-- Thân / Áo đấu sĩ -->
-      <path d="M68 155 Q120 135 172 155 L186 245 L54 245 Z" fill="${theme.color}" stroke="#0f172a" stroke-width="4"/>
-      <path d="M98 150 L120 195 L142 150" fill="none" stroke="${theme.accent}" stroke-width="5"/>
-      <!-- Đầu -->
-      <circle cx="120" cy="95" r="46" fill="#fde68a" stroke="#0f172a" stroke-width="4"/>
-      <!-- Mái tóc / Mũ đặc trưng -->
-      <path d="M72 86 Q120 28 168 86 Q152 54 120 56 Q88 54 72 86 Z" fill="${theme.accent}" stroke="#0f172a" stroke-width="3.5"/>
-      <!-- Mắt & biểu cảm -->
-      <circle cx="103" cy="98" r="5" fill="#0f172a"/>
-      <circle cx="137" cy="98" r="5" fill="#0f172a"/>
-      <path d="M106 116 Q120 126 134 116" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
-      <!-- Biểu tượng đặc trưng -->
-      <text x="120" y="226" text-anchor="middle" font-size="28">${theme.badge}</text>
-      <text x="120" y="268" text-anchor="middle" font-size="18" font-weight="900" fill="#ffffff" stroke="#0f172a" stroke-width="1">${char.shortName.toUpperCase()}</text>
-    </svg>
-  `.trim();
-  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
-}
-
-function getCharVisualSrc(char) {
-  return char.img && char.img.trim() !== "" ? char.img.trim() : getCharacterModelDataUrl(char);
-}
 function togglePause() {
   if (typeof isLocked !== "undefined" && isLocked) return;
   if (typeof isMatchEnded !== "undefined" && isMatchEnded) return;
@@ -2013,184 +1391,6 @@ async function handleSaveScore() {
     }
   }
 }
-
-window.FX_TIMERS = window.FX_TIMERS || { target: null, self: null };
-
-function ensureFxElements() {
-  const host =
-    document.querySelector(".fighters-stage") ||
-    document.querySelector(".arena") ||
-    document.body;
-
-  if (host && getComputedStyle(host).position === "static") {
-    host.style.position = "relative";
-  }
-
-  let targetEl = document.getElementById("fx-target-img");
-  if (!targetEl && host) {
-    targetEl = document.createElement("img");
-    targetEl.id = "fx-target-img";
-    targetEl.className = "fx-layer";
-    targetEl.alt = "";
-    host.appendChild(targetEl);
-  }
-
-  let selfEl = document.getElementById("fx-self-img");
-  if (!selfEl && host) {
-    selfEl = document.createElement("img");
-    selfEl.id = "fx-self-img";
-    selfEl.className = "fx-layer fx-layer--self";
-    selfEl.alt = "";
-    host.appendChild(selfEl);
-  }
-
-  return { targetEl, selfEl };
-}
-
-function getFighterEffectImg(fighter, type = "hit") {
-  const eff = fighter?.effect || {};
-  const shared = window.EFFECT_ASSETS || {};
-
-  if (type === "crit") {
-    return eff.critImg || eff.effectImg || shared.crit || shared.hit || "";
-  }
-  if (type === "heal") {
-    return eff.healImg || shared.heal || "";
-  }
-  return eff.effectImg || eff.hitImg || shared.hit || "";
-}
-
-function clearAllFx() {
-  clearTimeout(window.FX_TIMERS.target);
-  clearTimeout(window.FX_TIMERS.self);
-  window.FX_TIMERS.target = null;
-  window.FX_TIMERS.self = null;
-
-  const { targetEl, selfEl } = ensureFxElements();
-  [targetEl, selfEl].forEach((el) => {
-    if (!el) return;
-    el.classList.remove("is-show", "fx-fly-a", "fx-fly-b");
-  });
-}
-
-function preloadFighterEffects(fighter) {
-  const eff = fighter?.effect || {};
-  const shared = window.EFFECT_ASSETS || {};
-  const urls = [
-    eff.effectImg,
-    eff.hitImg,
-    eff.critImg,
-    eff.healImg,
-    shared.hit,
-    shared.crit,
-    shared.heal
-  ].filter((u) => typeof u === "string" && u.trim() !== "");
-
-  urls.forEach((url) => {
-    const img = new Image();
-    img.src = url.trim();
-  });
-}
-
-function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = false) {
-  const host =
-    document.querySelector(".fighters-stage") ||
-    document.querySelector(".arena") ||
-    document.body;
-  if (!host) return;
-
-  if (getComputedStyle(host).position === "static") {
-    host.style.position = "relative";
-  }
-
-  const slotId = slotKey === "self" ? "fx-self-img" : "fx-target-img";
-  const extraCls = slotKey === "self" ? "fx-layer--self" : "";
-
-  clearTimeout(window.FX_TIMERS[slotKey]);
-
-  const oldEl = document.getElementById(slotId);
-  if (oldEl) oldEl.remove();
-
-  if (!imgUrl) return;
-
-  const freshEl = document.createElement("img");
-  freshEl.id = slotId;
-  freshEl.className = `fx-layer ${extraCls} ${isCrit ? "fx-layer--crit" : ""}`.trim();
-  freshEl.alt = "";
-  freshEl.src = imgUrl;
-
-  if (slotKey === "target") {
-    freshEl.classList.add(side === "b" ? "fx-fly-b" : "fx-fly-a");
-  }
-
-  host.appendChild(freshEl);
-
-  const showNow = () => {
-    requestAnimationFrame(() => {
-      freshEl.classList.add("is-show");
-    });
-  };
-
-  if (typeof freshEl.decode === "function") {
-    freshEl.decode().then(showNow).catch(showNow);
-  } else {
-    freshEl.onload = showNow;
-    freshEl.onerror = showNow;
-  }
-
-  window.FX_TIMERS[slotKey] = setTimeout(() => {
-    freshEl.classList.remove("is-show", "fx-fly-a", "fx-fly-b", "fx-layer--crit");
-    freshEl.remove();
-  }, durationMs);
-}
-window.preloadFighterEffects = preloadFighterEffects;
-function triggerAttackEffects({
-  attacker,
-  defender,
-  combo = 1,
-  baseDmg = null,
-  baseScore = 10,
-  side = "a"
-}) {
-  const atkEff = attacker?.effect || {};
-  const defEff = defender?.effect || {};
-
-  const rawAtk = Number(baseDmg ?? attacker?.atk ?? 20);
-  const critEvery = Number(atkEff.critEveryCombo ?? 0);
-  const critMult = Number(atkEff.critMult ?? 1.4);
-  const isCrit = critEvery > 0 && combo > 0 && combo % critEvery === 0;
-
-  let dmg = isCrit ? rawAtk * critMult : rawAtk;
-  const reduction = Math.min(0.8, Math.max(0, Number(defEff.damageReduction ?? 0)));
-  dmg = Math.max(1, Math.round(dmg * (1 - reduction)));
-
-  const healEvery = Number(atkEff.healEveryCombo ?? 0);
-  const healAmount = Number(atkEff.healAmount ?? 0);
-  const healed = healEvery > 0 && combo > 0 && combo % healEvery === 0 ? healAmount : 0;
-
-  const scoreMult = Number(atkEff.scoreMult ?? 1);
-  const gainedScore = Math.max(
-    1,
-    Math.round(baseScore * (Number.isFinite(scoreMult) ? scoreMult : 1))
-  );
-
-  const attackImg = getFighterEffectImg(attacker, isCrit ? "crit" : "hit");
-const hitDurationMs = isCrit ? 1200 : 950;
-playFxOnSlot("target", attackImg, hitDurationMs, side, isCrit);
-
-if (healed > 0) {
-  const healImg = getFighterEffectImg(attacker, "heal");
-  playFxOnSlot("self", healImg, 900, side, false);
-}
-
-  return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
-}
-
-window.ensureFxElements = ensureFxElements;
-window.getFighterEffectImg = getFighterEffectImg;
-window.clearAllFx = clearAllFx;
-window.playFxOnSlot = playFxOnSlot;
-window.triggerAttackEffects = triggerAttackEffects;
 (function ensureMatchPtsReward() {
   const GACHA_KEY = "quiz_battle_gacha_v1";
   let rewardedMatchToken = null;
@@ -2347,81 +1547,4 @@ function syncPickedFightersFromStorage() {
   if (diff && typeof currentDifficulty !== "undefined") currentDifficulty = diff;
 
   return Boolean(foundA || foundB);
-}
-
-const ARENA_FALLBACK_IMG =
-  (Array.isArray(window.CHARACTERS) &&
-    window.CHARACTERS.find((c) => c.battleImg && !String(c.battleImg).startsWith("..."))?.battleImg) ||
-  (Array.isArray(window.CHARACTERS) && window.CHARACTERS[0]?.img) ||
-  "";
-
-function getSafeBattleImg(char) {
-  const candidates = [char?.battleImg, char?.img, ARENA_FALLBACK_IMG];
-  for (const raw of candidates) {
-    const s = String(raw || "").trim();
-    if (s && s !== "..." && !s.startsWith("...") && !s.includes("${")) {
-      return s;
-    }
-  }
-  return "";
-}
-
-function bindSafeImage(imgEl, char) {
-  if (!imgEl) return;
-  const targetSrc = getSafeBattleImg(char);
-  imgEl.onerror = () => {
-    if (ARENA_FALLBACK_IMG && imgEl.src !== ARENA_FALLBACK_IMG) {
-      imgEl.src = ARENA_FALLBACK_IMG;
-    } else {
-      imgEl.style.visibility = "hidden";
-    }
-  };
-  imgEl.style.visibility = "";
-  if (targetSrc) {
-    imgEl.src = targetSrc;
-  } else {
-    imgEl.style.visibility = "hidden";
-  }
-}
-
-function applyArenaFighterImages() {
-  const charA = typeof selectedA !== "undefined" ? selectedA : window.selectedA;
-  const charB = typeof selectedB !== "undefined" ? selectedB : window.selectedB;
-
-  // Tìm thẻ img của Phe A / Phe B theo id phổ biến hoặc alt/data attribute
-  const imgA =
-    document.getElementById("fighter-a-img") ||
-    document.getElementById("img-a") ||
-    document.getElementById("arena-img-a") ||
-    document.querySelector('img[alt*="Fighter A" i], img[alt*="Phe A" i], [data-fighter="A"] img');
-
-  const imgB =
-    document.getElementById("fighter-b-img") ||
-    document.getElementById("img-b") ||
-    document.getElementById("arena-img-b") ||
-    document.querySelector('img[alt*="Fighter B" i], img[alt*="Phe B" i], [data-fighter="B"] img');
-
-  bindSafeImage(imgA, charA);
-  bindSafeImage(imgB, charB);
-}
-
-syncPickedFightersFromStorage();
-window.addEventListener("DOMContentLoaded", () => {
-  syncPickedFightersFromStorage();
-  applyArenaFighterImages();
-  setTimeout(applyArenaFighterImages, 60);
-});
-
-if (typeof window.resetGame === "function") {
-  const _origResetGameForPick = window.resetGame;
-  window.resetGame = function () {
-    syncPickedFightersFromStorage();
-    const res = _origResetGameForPick.apply(this, arguments);
-    if (typeof hpA !== "undefined" && selectedA?.maxHp) hpA = selectedA.maxHp;
-    if (typeof hpB !== "undefined" && selectedB?.maxHp) hpB = selectedB.maxHp;
-    if (typeof renderFighters === "function") renderFighters();
-    if (typeof updateHP === "function") updateHP();
-    applyArenaFighterImages();
-    return res;
-  };
 }
