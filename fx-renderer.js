@@ -175,7 +175,18 @@
 
     return { targetEl, selfEl };
   }
-
+function warmupEffectImages(urls = []) {
+  urls
+    .filter(Boolean)
+    .forEach((url) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = url;
+      if (typeof img.decode === "function") {
+        img.decode().catch(() => {});
+      }
+    });
+}
   function getFighterEffectImg(fighter, type = "hit") {
     const eff = fighter?.effect || {};
     const shared = window.EFFECT_ASSETS || {};
@@ -220,7 +231,121 @@
       img.src = url.trim();
     });
   }
-  function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = false) {
+function getDirectionalTransform(side, isCrit = false) {
+    const isB = side === "b";
+    const scaleX = isB ? -1 : 1;
+    const scaleY = isCrit ? 1.22 : 1;
+    const travelX = isB ? -85 : 85;
+    return { scaleX, scaleY, travelX };
+  }
+
+  function applyDirectionalFx(el, side = "a", isCrit = false, durationMs = 950, flipBase = false) {
+  if (!el) return;
+
+  // side === "a" (trái -> phải): dir = +1 | side === "b" (phải -> trái): dir = -1
+  const dir = side === "b" ? -1 : 1;
+  const scaleX = (flipBase ? -dir : dir) * (isCrit ? 1.15 : 1);
+  const scaleY = isCrit ? 1.15 : 1;
+  const travelX = dir * (isCrit ? 110 : 80);
+
+  el.style.setProperty("--fx-dir", String(dir));
+  el.style.setProperty("--fx-scale-x", String(scaleX));
+  el.style.setProperty("--fx-travel-x", `${travelX}px`);
+
+  // Tắt animation CSS cũ trên chính node này để tránh tranh chấp transform
+  el.style.animation = "none";
+  el.style.transformOrigin = "50% 50%";
+
+  if (typeof el.animate === "function") {
+    el.animate(
+      [
+        {
+          opacity: 0,
+          transform: `translate(-50%, -50%) translateX(${-travelX * 0.35}px) scale(${scaleX * 0.75}, ${scaleY * 0.75})`
+        },
+        {
+          opacity: 1,
+          offset: 0.25,
+          transform: `translate(-50%, -50%) translateX(0px) scale(${scaleX * 1.05}, ${scaleY * 1.05})`
+        },
+        {
+          opacity: 1,
+          offset: 0.75,
+          transform: `translate(-50%, -50%) translateX(${travelX * 0.35}px) scale(${scaleX}, ${scaleY})`
+        },
+        {
+          opacity: 0,
+          transform: `translate(-50%, -50%) translateX(${travelX * 0.65}px) scale(${scaleX * 0.9}, ${scaleY * 0.9})`
+        }
+      ],
+      {
+        duration: durationMs,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "forwards",
+        composite: "replace"
+      }
+    );
+  }
+}
+  function getSlotPosition(slot, side) {
+    // Nếu đánh trúng mục tiêu ("target"):
+    // side === "a" -> đánh vào Phe B (bên phải)
+    // side === "b" -> đánh vào Phe A (bên trái)
+    const targetSide = slot === "self" ? side : side === "a" ? "b" : "a";
+
+    return targetSide === "a"
+      ? { left: "24%", top: "54%" } // Căn gần nhân vật Phe A (bên trái)
+      : { left: "76%", top: "54%" }; // Căn gần nhân vật Phe B (bên phải)
+  }
+  function applyDirectionalFx(el, side = "a", isCrit = false, durationMs = 950, flipBase = false) {
+  if (!el) return;
+
+  // side === "a" (trái -> phải): dir = +1 | side === "b" (phải -> trái): dir = -1
+  const dir = side === "b" ? -1 : 1;
+  const scaleX = (flipBase ? -dir : dir) * (isCrit ? 1.15 : 1);
+  const scaleY = isCrit ? 1.15 : 1;
+  const travelX = dir * (isCrit ? 110 : 80);
+
+  el.style.setProperty("--fx-dir", String(dir));
+  el.style.setProperty("--fx-scale-x", String(scaleX));
+  el.style.setProperty("--fx-travel-x", `${travelX}px`);
+
+  // Tắt animation CSS cũ trên chính node này để tránh tranh chấp transform
+  el.style.animation = "none";
+  el.style.transformOrigin = "50% 50%";
+
+  if (typeof el.animate === "function") {
+    el.animate(
+      [
+        {
+          opacity: 0,
+          transform: `translate(-50%, -50%) translateX(${-travelX * 0.35}px) scale(${scaleX * 0.75}, ${scaleY * 0.75})`
+        },
+        {
+          opacity: 1,
+          offset: 0.25,
+          transform: `translate(-50%, -50%) translateX(0px) scale(${scaleX * 1.05}, ${scaleY * 1.05})`
+        },
+        {
+          opacity: 1,
+          offset: 0.75,
+          transform: `translate(-50%, -50%) translateX(${travelX * 0.35}px) scale(${scaleX}, ${scaleY})`
+        },
+        {
+          opacity: 0,
+          transform: `translate(-50%, -50%) translateX(${travelX * 0.65}px) scale(${scaleX * 0.9}, ${scaleY * 0.9})`
+        }
+      ],
+      {
+        duration: durationMs,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "forwards",
+        composite: "replace"
+      }
+    );
+  }
+}
+function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = false, flipBase = false) {
     const host =
       document.querySelector(".fighters-stage") ||
       document.querySelector(".arena") ||
@@ -247,31 +372,93 @@
     freshEl.alt = "";
     freshEl.src = imgUrl;
 
-    if (slotKey === "target") {
-      freshEl.classList.add(side === "b" ? "fx-fly-b" : "fx-fly-a");
+    // Đặt vị trí tâm xuất phát theo phe & slot
+    if (slotKey === "self") {
+      freshEl.style.left = side === "b" ? "75%" : "25%";
+      freshEl.style.top = "54%";
+    } else {
+      freshEl.style.left = side === "b" ? "72%" : "28%";
+      freshEl.style.top = "47%";
     }
+
+    freshEl.style.transition = "none";
+    freshEl.style.animation = "none";
+    freshEl.style.transformOrigin = "50% 50%";
 
     host.appendChild(freshEl);
 
-    const showNow = () => {
-      requestAnimationFrame(() => {
-        freshEl.classList.add("is-show");
-      });
+    const runFx = () => {
+      if (slotKey === "self") {
+        const sScale = isCrit ? 1.15 : 1;
+        freshEl.style.opacity = "1";
+        if (typeof freshEl.animate === "function") {
+          freshEl.animate(
+            [
+              { opacity: 0.2, transform: `translate(-50%, -50%) scale(${0.75 * sScale})` },
+              { opacity: 1, offset: 0.35, transform: `translate(-50%, -50%) scale(${1.08 * sScale})` },
+              { opacity: 0, transform: `translate(-50%, -50%) scale(${0.95 * sScale})` }
+            ],
+            { duration: durationMs, easing: "ease-out", fill: "forwards", composite: "replace" }
+          );
+        }
+        return;
+      }
+
+      // Gọi thống nhất hàm tính hướng & scaleX theo side ("a" / "b")
+      const isB = side === "b";
+      const dir = isB ? -1 : 1;
+      const scaleX = (flipBase ? -dir : dir) * (isCrit ? 1.25 : 1);
+      const scaleY = isCrit ? 1.25 : 1;
+      const startLeft = isB ? "74%" : "26%";
+      const endLeft = isB ? "26%" : "74%";
+
+      freshEl.style.setProperty("--fx-dir", String(dir));
+      freshEl.style.setProperty("--fx-scale-x", String(scaleX));
+
+      if (typeof freshEl.animate === "function") {
+        freshEl.animate(
+          [
+            {
+              left: startLeft,
+              top: "48%",
+              opacity: 0.3,
+              transform: `translate(-50%, -50%) scale(${scaleX * 0.75}, ${scaleY * 0.75})`
+            },
+            {
+              left: isB ? "56%" : "44%",
+              top: "47%",
+              opacity: 1,
+              offset: 0.3,
+              transform: `translate(-50%, -50%) scale(${scaleX * 1.08}, ${scaleY * 1.08})`
+            },
+            {
+              left: endLeft,
+              top: "46%",
+              opacity: 0,
+              transform: `translate(-50%, -50%) scale(${scaleX * 1.18}, ${scaleY * 1.18})`
+            }
+          ],
+          {
+            duration: durationMs,
+            easing: "cubic-bezier(0.2, 0.85, 0.3, 1)",
+            fill: "forwards",
+            composite: "replace"
+          }
+        );
+      }
     };
 
     if (typeof freshEl.decode === "function") {
-      freshEl.decode().then(showNow).catch(showNow);
+      freshEl.decode().then(runFx).catch(runFx);
     } else {
-      freshEl.onload = showNow;
-      freshEl.onerror = showNow;
+      freshEl.onload = runFx;
+      freshEl.onerror = runFx;
     }
 
     window.FX_TIMERS[slotKey] = setTimeout(() => {
-      freshEl.classList.remove("is-show", "fx-fly-a", "fx-fly-b", "fx-layer--crit");
       freshEl.remove();
     }, durationMs);
   }
-
   function triggerAttackEffects({
     attacker,
     defender,

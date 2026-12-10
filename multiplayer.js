@@ -461,7 +461,218 @@
       setTimeout(() => hostStartNextQuestion(turnCount + 1), 900);
     }
   };
+function applyMultiplayerResetState() {
+    if (typeof stopTimer === "function") stopTimer();
+    isMatchEnded = false;
+    isPaused = false;
+    isLocked = true;
+    MP_STATE.roundLocked = false;
+    MP_STATE.myWrongThisRound = false;
+    MP_STATE.peerWrongThisRound = false;
 
+    currentScore = 0;
+    currentCombo = 0;
+    enemyCombo = 0;
+    maxComboInMatch = 0;
+    turnCount = 0;
+
+    if (typeof selectedA !== "undefined" && selectedA) {
+      hpA = selectedA.maxHp || 100;
+    }
+    if (typeof selectedB !== "undefined" && selectedB) {
+      hpB = selectedB.maxHp || 100;
+    }
+
+    if (typeof updateHP === "function") updateHP();
+    if (typeof setDisabled === "function") setDisabled(true);
+    if (typeof clearAllFx === "function") clearAllFx();
+    if (typeof winnerOverlay !== "undefined" && winnerOverlay) {
+      winnerOverlay.classList.add("hidden");
+    }
+  }
+
+ const REMATCH_STATE = {
+    myVote: false,
+    peerVote: false,
+    cooldownUntil: 0
+  };
+
+  function setHudRestartLocked(locked) {
+    document.querySelectorAll("button").forEach((btn) => {
+      const label = (btn.textContent || "").trim().toLowerCase();
+      if (label.includes("restart")) {
+        btn.disabled = locked;
+        btn.style.opacity = locked ? "0.45" : "1";
+        btn.style.cursor = locked ? "not-allowed" : "pointer";
+        btn.title = locked
+          ? "Không thể Restart giữa trận Online (chỉ dùng được khi hết trận)"
+          : "Đấu lại trận mới";
+      }
+    });
+  }
+
+  function applyMultiplayerResetState() {
+    if (typeof stopTimer === "function") stopTimer();
+    isMatchEnded = false;
+    isPaused = false;
+    isLocked = true;
+    MP_STATE.roundLocked = false;
+    MP_STATE.myWrongThisRound = false;
+    MP_STATE.peerWrongThisRound = false;
+    REMATCH_STATE.myVote = false;
+    REMATCH_STATE.peerVote = false;
+
+    currentScore = 0;
+    currentCombo = 0;
+    enemyCombo = 0;
+    maxComboInMatch = 0;
+    turnCount = 0;
+
+    if (typeof selectedA !== "undefined" && selectedA) hpA = selectedA.maxHp || 100;
+    if (typeof selectedB !== "undefined" && selectedB) hpB = selectedB.maxHp || 100;
+
+    if (typeof updateHP === "function") updateHP();
+    if (typeof setDisabled === "function") setDisabled(true);
+    if (typeof clearAllFx === "function") clearAllFx();
+    if (typeof winnerOverlay !== "undefined" && winnerOverlay) {
+      winnerOverlay.classList.add("hidden");
+    }
+    setHudRestartLocked(true);
+  }
+
+  function triggerHostMultiplayerRestart() {
+    if (!MP_STATE.active || MP_STATE.role !== "host") return;
+    const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
+    const hostId = selectedA?.id || MP_STATE.myFighterId || "nobita";
+    const guestId = selectedB?.id || MP_STATE.peerFighterId || "doraemon";
+
+    applySideFighters(hostId, guestId);
+    applyMultiplayerResetState();
+
+    broadcast("match_restart", {
+      hostFighterId: hostId,
+      guestFighterId: guestId,
+      difficulty: diff
+    });
+
+    if (logEl) logEl.textContent = "Cả 2 đã đồng ý đấu lại — Bắt đầu Câu 1!";
+    setTimeout(() => hostStartNextQuestion(0), 300);
+  }
+
+  function requestMultiplayerRestart() {
+    if (!MP_STATE.active) return;
+
+    // 1. Cấm Restart khi trận đang diễn ra
+    if (!isMatchEnded) {
+      if (logEl) logEl.textContent = "Không thể Restart giữa trận Online! Hãy hoàn thành trận đấu.";
+      return;
+    }
+
+    // 2. Chống spam click liên tục (cooldown 3 giây)
+    const now = Date.now();
+    if (now < REMATCH_STATE.cooldownUntil) return;
+    REMATCH_STATE.cooldownUntil = now + 3000;
+
+    if (REMATCH_STATE.myVote) {
+      if (logEl) logEl.textContent = "Đã gửi lời mời đấu lại — Đang chờ đối thủ đồng ý...";
+      return;
+    }
+
+    REMATCH_STATE.myVote = true;
+    broadcast("rematch_vote", { side: MP_STATE.role === "host" ? "a" : "b" });
+
+    if (REMATCH_STATE.peerVote) {
+      if (MP_STATE.role === "host") triggerHostMultiplayerRestart();
+    } else {
+      if (logEl) logEl.textContent = "Đã gửi yêu cầu đấu lại — Chờ đối thủ xác nhận!";
+      setMpStatus(`Phòng ${MP_STATE.roomCode}: Đang chờ đối thủ đồng ý đấu lại...`);
+    }
+  }
+
+  // Mở khóa nút Restart khi kết thúc trận Online
+  const origCheckMultiplayerEnd = checkMultiplayerEnd;
+  checkMultiplayerEnd = function () {
+    const ended = origCheckMultiplayerEnd.apply(this, arguments);
+    if (ended) setHudRestartLocked(false);
+    return ended;
+  };
+
+  // Khi vào trận mới -> khóa nút Restart ngay
+  const origRenderSyncedQuestion = renderSyncedQuestion;
+  renderSyncedQuestion = function () {
+    if (!isMatchEnded) setHudRestartLocked(true);
+    return origRenderSyncedQuestion.apply(this, arguments);
+  };
+
+  const origSubscribeChannel = subscribeChannel;
+  subscribeChannel = async function (roomCode, role) {
+    await origSubscribeChannel.call(this, roomCode, role);
+    if (!MP_STATE.channel) return;
+
+    REMATCH_STATE.myVote = false;
+    REMATCH_STATE.peerVote = false;
+    setHudRestartLocked(true);
+
+    MP_STATE.channel
+      .on("broadcast", { event: "rematch_vote" }, () => {
+        if (!MP_STATE.active || !isMatchEnded) return;
+        REMATCH_STATE.peerVote = true;
+
+        if (REMATCH_STATE.myVote) {
+          if (MP_STATE.role === "host") triggerHostMultiplayerRestart();
+        } else {
+          setMpStatus(`Phòng ${MP_STATE.roomCode}: Đối thủ muốn đấu lại! Bấm "Chơi lại" để đồng ý.`);
+          if (logEl) logEl.textContent = "Đối thủ mời đấu lại! Bấm Chơi lại / Restart để bắt đầu.";
+        }
+      })
+      .on("broadcast", { event: "match_restart" }, ({ payload }) => {
+        if (!MP_STATE.active) return;
+        if (typeof setDifficulty === "function" && payload?.difficulty) {
+          setDifficulty(payload.difficulty);
+        }
+        applySideFighters(
+          payload?.hostFighterId || MP_STATE.myFighterId,
+          payload?.guestFighterId || MP_STATE.peerFighterId
+        );
+        applyMultiplayerResetState();
+        if (qEl) qEl.textContent = "Đang nhận Câu 1 từ chủ phòng...";
+        if (logEl) logEl.textContent = "Cả 2 đã đồng ý đấu lại — Chuẩn bị Câu 1!";
+      });
+  };
+
+  // Mở lại nút Restart bình thường khi rời phòng về Offline
+  const origLeaveRoom = leaveRoom;
+  leaveRoom = async function () {
+    setHudRestartLocked(false);
+    return origLeaveRoom.apply(this, arguments);
+  };
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!MP_STATE.active) return;
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const label = (btn.textContent || "").trim().toLowerCase();
+      if (label.includes("restart") || label.includes("chơi lại")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        requestMultiplayerRestart();
+      }
+    },
+    true
+  );
+
+  if (typeof window.resetGame === "function") {
+    const origResetGame = window.resetGame;
+    window.resetGame = function () {
+      if (MP_STATE.active) {
+        requestMultiplayerRestart();
+        return;
+      }
+      return origResetGame.apply(this, arguments);
+    };
+  }
   window.MULTIPLAYER = MP_STATE;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", injectMultiplayerBar);
