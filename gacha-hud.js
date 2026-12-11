@@ -1,6 +1,26 @@
 (function () {
   const STORAGE_KEY = "quiz_battle_gacha_v1";
   const PULL_COST = 100;
+
+  const RARITY_WEIGHTS = {
+    R: 80,     // 80%
+    SR: 18,    // 18%
+    SSR: 2     // 2%
+  };
+
+  function isValidAssetUrl(url) {
+    const s = String(url || "").trim();
+    if (!s) return false;
+    if (s === "..." || s.startsWith("...")) return false;
+    if (s.includes("${")) return false;
+    return true;
+  }
+
+  function isCharacterReady(char) {
+    if (!char || !char.id) return false;
+    return isValidAssetUrl(char.img) && isValidAssetUrl(char.battleImg);
+  }
+
   function inferRarity(char) {
     if (char && typeof char.rarity === "string" && RARITY_WEIGHTS[char.rarity.toUpperCase()]) {
       return char.rarity.toUpperCase();
@@ -77,99 +97,134 @@
       target.rarity = base.rarity;
     });
   }
-const RARITY_WEIGHTS = {
-  R: 80,     // 80%
-  SR: 18,    // 18%
-  SSR: 2     // 2% (trung bình 50 lượt mới ra 1 SSR)
-};
 
-function pickRarity(availableRarities) {
-  const entries = Object.entries(RARITY_WEIGHTS).filter(
-    ([r, w]) => w > 0 && availableRarities.has(r)
-  );
-  if (!entries.length) return "R";
+  function pickRarity(availableRarities) {
+    const entries = Object.entries(RARITY_WEIGHTS).filter(
+      ([r, w]) => w > 0 && availableRarities.has(r)
+    );
+    if (!entries.length) return "R";
 
-  const total = entries.reduce((sum, [, w]) => sum + w, 0);
-  let roll = Math.random() * total;
-  for (const [rarity, weight] of entries) {
-    roll -= weight;
-    if (roll <= 0) return rarity;
-  }
-  return entries[entries.length - 1][0];
-}
-
-function rollFromPool(pool) {
-  if (!Array.isArray(pool) || !pool.length) return null;
-
-  const byRarity = new Map();
-  for (const item of pool) {
-    const r = item.rarity || "R";
-    if (!byRarity.has(r)) byRarity.set(r, []);
-    byRarity.get(r).push(item);
+    const total = entries.reduce((sum, [, w]) => sum + w, 0);
+    let roll = Math.random() * total;
+    for (const [rarity, weight] of entries) {
+      roll -= weight;
+      if (roll <= 0) return rarity;
+    }
+    return entries[entries.length - 1][0];
   }
 
-  const chosenRarity = pickRarity(new Set(byRarity.keys()));
-  const candidates = byRarity.get(chosenRarity) || pool;
-  const idx = Math.floor(Math.random() * candidates.length);
-  return candidates[idx];
-}
+  function pickWeightedItem(items) {
+    if (!items.length) return null;
+    const weights = items.map((it) =>
+      typeof it.gachaWeight === "number" && it.gachaWeight > 0 ? it.gachaWeight : 1
+    );
+    const total = weights.reduce((a, b) => a + b, 0);
+    let roll = Math.random() * total;
+    for (let i = 0; i < items.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) return items[i];
+    }
+    return items[items.length - 1];
+  }
+
+  function rollFromPool(pool) {
+    if (!Array.isArray(pool) || !pool.length) return null;
+
+    const byRarity = new Map();
+    for (const item of pool) {
+      const r = item.rarity || "R";
+      if (!byRarity.has(r)) byRarity.set(r, []);
+      byRarity.get(r).push(item);
+    }
+
+    const chosenRarity = pickRarity(new Set(byRarity.keys()));
+    const candidates = byRarity.get(chosenRarity) || pool;
+    return pickWeightedItem(candidates);
+  }
+
   function rollChar(roster) {
-  const readyPool = typeof isCharacterReady === "function"
-    ? roster.filter(isCharacterReady)
-    : roster;
-  const candidates = readyPool.length ? readyPool : roster;
-  return rollFromPool(candidates);
-}
+    const readyPool = roster.filter(isCharacterReady);
+    const candidates = readyPool.length ? readyPool : roster;
+    return rollFromPool(candidates);
+  }
 
   function pullGacha() {
-  const roster = getRoster();
-  if (!roster.length) return { ok: false, msg: "Chưa có tướng nào trong danh sách!" };
+    const roster = getRoster();
+    if (!roster.length) return { ok: false, msg: "Chưa có tướng nào trong danh sách!" };
 
-  const unlockedPool = roster.filter((item) => state.unlocked.includes(item.id));
-  const candidates = unlockedPool.length ? unlockedPool : roster;
+    const unlockedPool = roster.filter((item) => state.unlocked.includes(item.id));
+    const candidates = unlockedPool.length ? unlockedPool : roster;
 
-  if (state.tickets > 0) {
-    state.tickets -= 1;
-  } else if (state.coins >= PULL_COST) {
-    state.coins -= PULL_COST;
-  } else {
-    return { ok: false, msg: "Không đủ vé hoặc điểm Gacha (cần 100 pts)!" };
+    if (state.tickets > 0) {
+      state.tickets -= 1;
+    } else if (state.coins >= PULL_COST) {
+      state.coins -= PULL_COST;
+    } else {
+      return { ok: false, msg: "Không đủ vé hoặc điểm Gacha (cần 100 pts)!" };
+    }
+
+    const picked = rollChar(candidates);
+    const isNew = !state.unlocked.includes(picked.id);
+    if (isNew) {
+      state.unlocked.push(picked.id);
+      state.stars[picked.id] = 0;
+    } else {
+      state.stars[picked.id] = (state.stars[picked.id] || 0) + 1;
+    }
+
+    applyStarsToCharacters();
+    saveState();
+    return {
+      ok: true,
+      picked,
+      isNew,
+      star: state.stars[picked.id] || 0
+    };
   }
-
-  const picked = rollChar(candidates);
-  const isNew = !state.unlocked.includes(picked.id);
-  if (isNew) {
-    state.unlocked.push(picked.id);
-    state.stars[picked.id] = 0;
-  } else {
-    state.stars[picked.id] = (state.stars[picked.id] || 0) + 1;
-  }
-
-  applyStarsToCharacters();
-  saveState();
-  return {
-    ok: true,
-    picked,
-    isNew,
-    star: state.stars[picked.id] || 0
-  };
-}
-
-  window.GachaSystem = {
-    pull: pullGacha,
-    rewardMatch(won, score = 0) {
-      const gainedCoins = (won ? 80 : 30) + Math.floor(score / 25);
-      state.coins += gainedCoins;
-      if (won && Math.random() < 0.35) state.tickets += 1;
-      saveState();
-      renderHUD();
-      return gainedCoins;
-    },
-    getState: () => state
-  };
 
   let activeSlot = "A";
+
+  function updateSlotTabs() {
+    const a = document.getElementById("hud-slot-a");
+    const b = document.getElementById("hud-slot-b");
+    if (a) a.classList.toggle("is-active", activeSlot === "A");
+    if (b) b.classList.toggle("is-active", activeSlot === "B");
+  }
+
+  function renderPreview(elId, char, label, roster) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (!char) {
+      el.innerHTML = `<div class="vs-empty">Chưa chọn ${label}</div>`;
+      return;
+    }
+    const base = roster.find((r) => r.id === char.id) || char;
+    const rarity = base.rarity || "R";
+    const star = state.stars[char.id] || 0;
+    el.innerHTML = `
+      <div class="vs-rarity vs-rarity--${rarity}">${rarity} ${star > 0 ? "★" + star : ""}</div>
+      <img src="${char.img}" alt="${char.name}" />
+      <div class="vs-name">${char.name}</div>
+      <div class="vs-stats">HP ${char.maxHp} • ATK ${char.atk} • Crit ${char.effect?.critMult || 1.5}x</div>
+      <div class="vs-skill">${char.effect?.label || ""}</div>
+    `;
+  }
+
   function ensureHUD() {
+    // Đặt nút Menu ngay trong .vs-actions của ensureHUD()
+const menuLink = document.createElement("a");
+menuLink.href = "./menu.html"; // đổi thành tên file menu của bạn nếu khác
+menuLink.textContent = "🏠 Menu";
+menuLink.className = "vs-btn";
+menuLink.style.cssText =
+  "display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;" +
+  "border:1px solid rgba(255,209,102,.45);background:rgba(255,209,102,.14);" +
+  "color:#ffd166;font-weight:800;text-decoration:none;cursor:pointer;margin-right:6px;";
+
+const gachaBtnEl = document.getElementById("hud-gacha-btn");
+if (gachaBtnEl && gachaBtnEl.parentNode) {
+  gachaBtnEl.parentNode.insertBefore(menuLink, gachaBtnEl);
+}
     const hostScreen = document.getElementById("char-select-screen");
     if (!hostScreen || document.getElementById("vs-arcade-hud")) return;
 
@@ -182,16 +237,6 @@ function rollFromPool(pool) {
           <span id="hud-tickets">Vé: 0</span>
         </div>
         <div class="vs-actions">
-        const rateBtn = document.createElement("button");
-rateBtn.type = "button";
-rateBtn.textContent = "Tỉ lệ";
-rateBtn.style.cssText =
-  "padding:6px 10px;border-radius:8px;border:1px solid rgba(148,163,184,.35);" +
-  "background:rgba(148,163,184,.15);color:#e2e8f0;font-weight:700;cursor:pointer;margin-right:6px;";
-rateBtn.onclick = () => {
-  if (typeof openRatesModal === "function") openRatesModal();
-};
-pullBtn.parentNode.insertBefore(rateBtn, pullBtn);
           <button type="button" id="hud-gacha-btn" class="vs-btn vs-btn--gacha">Quay Gacha (100 pts / 1 vé)</button>
           <button type="button" id="hud-slot-a" class="vs-slot-tab is-active">Chọn Phe A</button>
           <button type="button" id="hud-slot-b" class="vs-slot-tab">Chọn Phe B</button>
@@ -283,42 +328,6 @@ pullBtn.parentNode.insertBefore(rateBtn, pullBtn);
 
     syncDiffButtons();
   }
-  function updateSlotTabs() {
-    const a = document.getElementById("hud-slot-a");
-    const b = document.getElementById("hud-slot-b");
-    if (a) a.classList.toggle("is-active", activeSlot === "A");
-    if (b) b.classList.toggle("is-active", activeSlot === "B");
-  }
-function isValidAssetUrl(url) {
-  const s = String(url || "").trim();
-  if (!s) return false;
-  if (s === "..." || s.startsWith("...")) return false;
-  if (s.includes("${")) return false;
-  return true;
-}
-
-function isCharacterReady(char) {
-  if (!char || !char.id) return false;
-  return isValidAssetUrl(char.img) && isValidAssetUrl(char.battleImg);
-}
-  function renderPreview(elId, char, label, roster) {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    if (!char) {
-      el.innerHTML = `<div class="vs-empty">Chưa chọn ${label}</div>`;
-      return;
-    }
-    const base = roster.find((r) => r.id === char.id) || char;
-    const rarity = base.rarity || "R";
-    const star = state.stars[char.id] || 0;
-    el.innerHTML = `
-      <div class="vs-rarity vs-rarity--${rarity}">${rarity} ${star > 0 ? "★" + star : ""}</div>
-      <img src="${char.img}" alt="${char.name}" />
-      <div class="vs-name">${char.name}</div>
-      <div class="vs-stats">HP ${char.maxHp} • ATK ${char.atk} • Crit ${char.effect?.critMult || 1.5}x</div>
-      <div class="vs-skill">${char.effect?.label || ""}</div>
-    `;
-  }
 
   function renderHUD() {
     ensureHUD();
@@ -386,11 +395,25 @@ function isCharacterReady(char) {
     });
   }
 
+  window.GachaSystem = {
+    pull: pullGacha,
+    rewardMatch(won, score = 0) {
+      const gainedCoins = (won ? 80 : 30) + Math.floor(score / 25);
+      state.coins += gainedCoins;
+      if (won && Math.random() < 0.35) state.tickets += 1;
+      saveState();
+      renderHUD();
+      return gainedCoins;
+    },
+    getState: () => state
+  };
+
   document.addEventListener("DOMContentLoaded", renderHUD);
 })();
+
 const FALLBACK_IMG =
   window.CHARACTERS?.[0]?.img ||
-  "https://cdna.artstation.com/p/assets/images/images/059/854/746/large/escape-all-002.jpg?1677270490";
+  "./nhanvat/Nobita.png";
 
 function safeImgSrc(src) {
   const clean = String(src || "").trim();
@@ -399,10 +422,10 @@ function safeImgSrc(src) {
   }
   return clean;
 }
+
 (function () {
   const GACHA_KEY = "quiz_battle_gacha_v1";
 
-  // Đưa toàn bộ kho Gacha về 0 (0 pts, 0 vé, chưa mở tướng nào, 0 sao)
   window.GachaReset = function (keepStarters = false) {
     const unlocked = keepStarters
       ? (Array.isArray(window.CHARACTERS) ? window.CHARACTERS.slice(0, 3).map((c) => c.id) : [])
@@ -420,7 +443,6 @@ function safeImgSrc(src) {
     location.reload();
   };
 
-  // Cộng thêm Pts và Vé (mặc định nếu không truyền tham số là +1000 pts, +5 vé)
   window.GrantGacha = function (pts = 1000, tickets = 5) {
     let current = { coins: 0, tickets: 0, unlocked: [], stars: {} };
     try {

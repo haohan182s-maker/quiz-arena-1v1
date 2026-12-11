@@ -5,8 +5,41 @@ let maxComboInMatch = 0;
 let scoreSavedThisMatch = false;
 let isMatchEnded = false;
 let hasRewardedThisMatch = false;
+let matchDropSequence = 1;
+let lastMatchWon = false;
+let lastDroppedEquipResult = null;
 let gameDifficulty = window.gameDifficulty || "easy";
 let timerId = null;
+
+window.gameDifficulty = gameDifficulty;
+window.matchDropSequence = matchDropSequence;
+
+(function () {
+  const nativeRefresh =
+    typeof window.refreshWinnerLeaderboard === "function"
+      ? window.refreshWinnerLeaderboard
+      : null;
+
+  window.refreshWinnerLeaderboard = function () {
+    if (nativeRefresh) {
+      return nativeRefresh.apply(this, arguments);
+    }
+    if (typeof window.renderOnlineLeaderboard === "function") {
+      const box =
+        document.getElementById("winner-leaderboard-box") ||
+        document.getElementById("leaderboard-list") ||
+        document.querySelector("#winner-overlay .lb-panel") ||
+        document.querySelector("#winner-overlay [id*='leaderboard']");
+      if (box) return window.renderOnlineLeaderboard(box);
+    }
+    if (typeof window.loadLeaderboard === "function") {
+      return window.loadLeaderboard.apply(this, arguments);
+    }
+    if (typeof window.renderLeaderboard === "function") {
+      return window.renderLeaderboard.apply(this, arguments);
+    }
+  };
+})();
 
 const selectScreen = document.getElementById("char-select-screen");
 const pickAList = document.getElementById("pick-a-list");
@@ -36,7 +69,39 @@ const imgA = fighterA ? fighterA.querySelector(".char-img") : null;
 const imgB = fighterB ? fighterB.querySelector(".char-img") : null;
 const nameTagA = fighterA ? fighterA.querySelector(".name-tag") : null;
 const nameTagB = fighterB ? fighterB.querySelector(".name-tag") : null;
-window.gameDifficulty = gameDifficulty;
+
+const SCORE_PER_DAMAGE = 0.35;      // ~35 điểm cho mỗi 100 sát thương gây ra
+const HEAVY_HIT_THRESHOLD = 40;     // Ngưỡng đòn đánh được coi là dame to
+const HEAVY_HIT_BONUS = 25;         // Thưởng thêm khi tung đòn dame to
+const CRIT_DAMAGE_MULT = 1.2;       // Nhân thêm 20% điểm sát thương khi chí mạng
+
+function computeDamageScaledScore(dmgAmount, { isCrit = false, combo = 1, baseScore = 0 } = {}) {
+  const dmg = Math.max(0, Number(dmgAmount) || 0);
+  const cb = Math.max(1, Number(combo) || 1);
+  const diffMult = typeof getDifficultyMult === "function" ? getDifficultyMult() : 1;
+
+  const comboMildBonus = 1 + Math.min(cb - 1, 10) * 0.025; // Tối đa +25% từ combo
+  const critFactor = isCrit ? CRIT_DAMAGE_MULT : 1;
+  const heavyBonus = dmg >= HEAVY_HIT_THRESHOLD ? HEAVY_HIT_BONUS : 0;
+
+  const dmgScore = Math.round(
+    (dmg * SCORE_PER_DAMAGE * comboMildBonus * critFactor + heavyBonus) * diffMult
+  );
+
+  return Math.max(0, Math.round(Number(baseScore) || 0)) + dmgScore;
+}
+
+function updateScoreUI() {
+  window.currentScore = currentScore;
+  const liveEl =
+    document.getElementById("current-score") ||
+    document.getElementById("score-value") ||
+    document.getElementById("hud-score");
+  if (liveEl) liveEl.textContent = String(currentScore);
+  const finalEl = document.getElementById("final-score");
+  if (finalEl) finalEl.textContent = String(currentScore);
+}
+
 function executeStrike({
   attacker,
   defender,
@@ -65,7 +130,14 @@ function executeStrike({
         };
 
   if (isPlayer) {
-    currentScore += result.gainedScore;
+    const totalGained = computeDamageScaledScore(result.dmg, {
+      isCrit: Boolean(result.isCrit),
+      combo,
+      baseScore: result.gainedScore
+    });
+    currentScore += totalGained;
+    updateScoreUI();
+
     hpB = Math.max(0, hpB - result.dmg);
     if (result.healed > 0) {
       const maxHpA = attacker?.maxHp || 100;
@@ -110,103 +182,104 @@ function executeStrike({
 
   return result;
 }
-  function end(won = true) {
-    if (won) {
-      const fanfare = [523.25, 659.25, 783.99, 1046.5];
-      fanfare.forEach((n, i) => {
-        envTone({
-          freq: n,
-          endFreq: n,
-          duration: i === fanfare.length - 1 ? 0.32 : 0.13,
-          type: "triangle",
-          gainPeak: 0.13,
-          delay: i * 0.1
-        });
+
+function end(won = true) {
+  if (won) {
+    const fanfare = [523.25, 659.25, 783.99, 1046.5];
+    fanfare.forEach((n, i) => {
+      envTone({
+        freq: n,
+        endFreq: n,
+        duration: i === fanfare.length - 1 ? 0.32 : 0.13,
+        type: "triangle",
+        gainPeak: 0.13,
+        delay: i * 0.1
       });
-    } else {
-      const down = [392.0, 349.23, 311.13, 261.63];
-      down.forEach((n, i) => {
-        envTone({
-          freq: n,
-          endFreq: n * 0.94,
-          duration: 0.18,
-          type: "sawtooth",
-          gainPeak: 0.1,
-          delay: i * 0.13
-        });
+    });
+  } else {
+    const down = [392.0, 349.23, 311.13, 261.63];
+    down.forEach((n, i) => {
+      envTone({
+        freq: n,
+        endFreq: n * 0.94,
+        duration: 0.18,
+        type: "sawtooth",
+        gainPeak: 0.1,
+        delay: i * 0.13
       });
-    }
+    });
   }
-  
-  function pickRandomTrack() {
-    if (!TRACK_LIST.length) return "";
-    if (TRACK_LIST.length === 1) return TRACK_LIST[0];
+}
 
-    let idx = Math.floor(Math.random() * TRACK_LIST.length);
-    if (idx === lastIndex) {
-      idx = (idx + 1) % TRACK_LIST.length;
-    }
-    lastIndex = idx;
-    return TRACK_LIST[idx];
+function pickRandomTrack() {
+  if (!TRACK_LIST.length) return "";
+  if (TRACK_LIST.length === 1) return TRACK_LIST[0];
+
+  let idx = Math.floor(Math.random() * TRACK_LIST.length);
+  if (idx === lastIndex) {
+    idx = (idx + 1) % TRACK_LIST.length;
   }
+  lastIndex = idx;
+  return TRACK_LIST[idx];
+}
 
-  function ensureAudio() {
-    if (!audio) {
-      audio = new Audio();
-      audio.loop = true;
-      audio.preload = "auto";
-      audio.volume = volume;
-    }
-    return audio;
+function ensureAudio() {
+  if (!audio) {
+    audio = new Audio();
+    audio.loop = true;
+    audio.preload = "auto";
+    audio.volume = volume;
   }
+  return audio;
+}
 
-  // Gọi mỗi lần bắt đầu/reset trận để đổi bản nhạc ngẫu nhiên mới
-  function start(forceNewTrack = false) {
-    shouldPlay = true;
-    if (!enabled || !TRACK_LIST.length) return;
+function start(forceNewTrack = false) {
+  shouldPlay = true;
+  if (!enabled || !TRACK_LIST.length) return;
 
-    const el = ensureAudio();
-    if (forceNewTrack || !el.src) {
-      el.src = pickRandomTrack();
-      el.load();
-    }
-    el.volume = volume;
-    el.play().catch(() => {});
+  const el = ensureAudio();
+  if (forceNewTrack || !el.src) {
+    el.src = pickRandomTrack();
+    el.load();
   }
+  el.volume = volume;
+  el.play().catch(() => {});
+}
 
-  function stop() {
-    shouldPlay = false;
-    if (audio) {
-      audio.pause();
-    }
+function stop() {
+  shouldPlay = false;
+  if (audio) {
+    audio.pause();
   }
+}
 
-  function pause() {
-    if (audio) audio.pause();
-  }
+function pause() {
+  if (audio) audio.pause();
+}
 
-  function resume() {
-    if (shouldPlay && enabled) start(false);
-  }
+function resume() {
+  if (shouldPlay && enabled) start(false);
+}
 
-  function setVolume(v) {
-    volume = Math.max(0, Math.min(1, Number(v) || 0));
-    if (audio) audio.volume = volume;
-  }
+function setVolume(v) {
+  volume = Math.max(0, Math.min(1, Number(v) || 0));
+  if (audio) audio.volume = volume;
+}
 
-  function setEnabled(v) {
-    enabled = Boolean(v);
-    if (!enabled) pause();
-    else if (shouldPlay) start(false);
-  }
+function setEnabled(v) {
+  enabled = Boolean(v);
+  if (!enabled) pause();
+  else if (shouldPlay) start(false);
+}
 
-  function onUserGesture() {
-    if (shouldPlay && enabled) {
-      start(false);
-    }
+function onUserGesture() {
+  if (shouldPlay && enabled) {
+    start(false);
   }
+}
+
 const CHARACTERS = Array.isArray(window.CHARACTERS) ? window.CHARACTERS : [];
-// Danh sách nhân vật — thay link img bằng link ảnh trực tiếp của bạn
+
 function renderPropSvg(prop, shirtColor) {
   if (prop === "glasses") {
     return `
@@ -253,6 +326,7 @@ function renderPropSvg(prop, shirtColor) {
   }
   return `<circle cx="120" cy="152" r="7" fill="${shirtColor}" stroke="#0f172a" stroke-width="2.5"/>`;
 }
+
 function computeDamage(attacker, defender, comboCount) {
   const baseAtk = attacker?.stats?.atk ?? 15;
   const def = defender?.stats?.def ?? 0;
@@ -265,6 +339,7 @@ function computeDamage(attacker, defender, comboCount) {
 
   return { finalDmg, isCrit, tag: attacker?.effects?.onHitTag || "" };
 }
+
 function getCharacterModelDataUrl(char) {
   const m = CHAR_MODELS[char.id] || {
     bg1: "#1e293b",
@@ -292,19 +367,14 @@ function getCharacterModelDataUrl(char) {
       </defs>
       <ellipse cx="120" cy="145" rx="102" ry="118" fill="url(#auraGrad)"/>
       ${renderPropSvg(m.prop, m.shirt)}
-      <!-- Thân áo -->
       <path d="M72 152 Q120 134 168 152 L176 212 L64 212 Z" fill="${m.shirt}" stroke="#0f172a" stroke-width="4"/>
-      <!-- Chân / Quần -->
       <rect x="82" y="210" width="32" height="36" rx="6" fill="${m.pants}" stroke="#0f172a" stroke-width="3.5"/>
       <rect x="126" y="210" width="32" height="36" rx="6" fill="${m.pants}" stroke="#0f172a" stroke-width="3.5"/>
-      <!-- Đầu -->
       <circle cx="120" cy="96" r="44" fill="${headFill}" stroke="#0f172a" stroke-width="4"/>
       ${hairBlock}
-      <!-- Mắt & miệng -->
       <circle cx="103" cy="96" r="5" fill="#0f172a"/>
       <circle cx="137" cy="96" r="5" fill="#0f172a"/>
       <path d="M106 115 Q120 125 134 115" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
-      <!-- Huy hiệu góc -->
       <circle cx="178" cy="64" r="20" fill="rgba(15,23,42,0.8)" stroke="${m.bg2}" stroke-width="2.5"/>
       <text x="178" y="72" text-anchor="middle" font-size="20">${m.tag}</text>
     </svg>
@@ -319,6 +389,7 @@ function getCharVisualSrc(char) {
   }
   return getCharacterModelDataUrl(char);
 }
+
 let selectedA = CHARACTERS[0];
 let selectedB = CHARACTERS[1];
 
@@ -327,40 +398,59 @@ let hpB = 100;
 let turnCount = 0;
 let currentQuestion = null;
 
-const QUESTION_TIME_MS = 20000;;
+const QUESTION_TIME_MS = 20000;
 let startTime = 0;
-let isLocked = true; // Chờ chọn nhân vật xong mới mở khóa
+let isLocked = true;
+
+function prepareNewMatchTokenAndUi() {
+  matchDropSequence += 1;
+  window.matchDropSequence = matchDropSequence;
+  hasRewardedThisMatch = false;
+  scoreSavedThisMatch = false;
+  isMatchEnded = false;
+  window.isMatchEnded = false;
+  lastDroppedEquipResult = null;
+  window.lastDroppedEquipResult = null;
+  lastMatchWon = false;
+  window.lastMatchWon = undefined;
+  window.EquipDropSystem?.resetMatchDropGuard?.();
+  const leftBox = document.getElementById("left-endgame-drop-box");
+  if (leftBox) leftBox.style.setProperty("display", "none", "important");
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const btnStart = document.getElementById("start-battle-btn");
   if (btnStart) {
     btnStart.addEventListener("click", safeEnterBattle);
   }
 
-  // Nếu có nút "Đấu lại cặp này" riêng thì tìm và gắn luôn
   document.querySelectorAll("button").forEach((btn) => {
     const label = (btn.textContent || "").trim().toLowerCase();
     if (label.includes("đấu lại") && btn.id !== "start-battle-btn") {
-      btn.addEventListener("click", safeEnterBattle);
+      btn.addEventListener("click", (e) => {
+        prepareNewMatchTokenAndUi();
+        safeEnterBattle(e);
+      });
     }
   });
 });
+
 function safeEnterBattle(e) {
   if (e) e.preventDefault();
+  prepareNewMatchTokenAndUi();
 
   try {
     if (typeof stopTimer === "function") stopTimer();
     if (typeof clearAllFx === "function") clearAllFx();
 
-    if (typeof currentScore !== "undefined") currentScore = 0;
-    if (typeof currentCombo !== "undefined") currentCombo = 0;
-    if (typeof maxComboInMatch !== "undefined") maxComboInMatch = 0;
-    if (typeof enemyCombo !== "undefined") enemyCombo = 0;
-    if (typeof isMatchEnded !== "undefined") {
-  isMatchEnded = false;
-}
-window.isMatchEnded = false;
+    currentScore = 0;
+    currentCombo = 0;
+    maxComboInMatch = 0;
+    enemyCombo = 0;
+    isMatchEnded = false;
+    window.isMatchEnded = false;
 
-    if (typeof updateScoreUI === "function") updateScoreUI();
+    updateScoreUI();
 
     if (typeof preloadFighterEffects === "function") {
       if (selectedA) preloadFighterEffects(selectedA);
@@ -394,7 +484,7 @@ window.isMatchEnded = false;
     }
 
     if (typeof bgm !== "undefined" && bgm && typeof bgm.start === "function") {
-      bgm.start();
+      bgm.start(true);
     }
 
     if (typeof renderQuestion === "function") {
@@ -402,12 +492,14 @@ window.isMatchEnded = false;
     }
   } catch (err) {
     console.error("Lỗi khi vào đấu trường:", err);
-    const errLog = typeof logEl !== "undefined" && logEl
-      ? logEl
-      : document.getElementById("status-log");
+    const errLog =
+      typeof logEl !== "undefined" && logEl
+        ? logEl
+        : document.getElementById("status-log");
     if (errLog) errLog.textContent = "Có lỗi script: " + err.message;
   }
 }
+
 function renderPickerButtons() {
   if (!pickAList || !pickBList) return;
   pickAList.innerHTML = "";
@@ -416,26 +508,28 @@ function renderPickerButtons() {
   CHARACTERS.forEach((char) => {
     const btnA = document.createElement("button");
     btnA.type = "button";
-    btnA.className = "char-option" + (selectedA.id === char.id ? " active" : "");
+    btnA.className = "char-option" + (selectedA?.id === char.id ? " active" : "");
     btnA.innerHTML = `
       ${char.img ? `<img src="${char.img}" alt="${char.shortName}">` : `<div style="width:54px;height:54px;border-radius:8px;background:#334155;display:grid;place-items:center;font-weight:bold;">${char.shortName[0]}</div>`}
       <span class="char-option-name">${char.shortName}</span>
     `;
     btnA.onclick = () => {
       selectedA = char;
+      window.selectedA = char;
       renderPickerButtons();
     };
     pickAList.appendChild(btnA);
 
     const btnB = document.createElement("button");
     btnB.type = "button";
-    btnB.className = "char-option" + (selectedB.id === char.id ? " active" : "");
+    btnB.className = "char-option" + (selectedB?.id === char.id ? " active" : "");
     btnB.innerHTML = `
       ${char.img ? `<img src="${char.img}" alt="${char.shortName}">` : `<div style="width:54px;height:54px;border-radius:8px;background:#334155;display:grid;place-items:center;font-weight:bold;">${char.shortName[0]}</div>`}
       <span class="char-option-name">${char.shortName}</span>
     `;
     btnB.onclick = () => {
       selectedB = char;
+      window.selectedB = char;
       renderPickerButtons();
     };
     pickBList.appendChild(btnB);
@@ -477,7 +571,8 @@ function applyPickedFightersToArena() {
   }
 
   if (diff) {
-    if (typeof currentDifficulty !== "undefined") currentDifficulty = diff;
+    gameDifficulty = diff;
+    window.gameDifficulty = diff;
     window.currentDifficulty = diff;
   }
 
@@ -494,14 +589,6 @@ window.addEventListener("DOMContentLoaded", () => {
   setTimeout(applyPickedFightersToArena, 50);
 });
 
-if (typeof window.resetGame === "function") {
-  const _origResetGameForPick = window.resetGame;
-  window.resetGame = function () {
-    const res = _origResetGameForPick.apply(this, arguments);
-    applyPickedFightersToArena();
-    return res;
-  };
-}
 function openCharacterSelect() {
   stopTimer();
   isLocked = true;
@@ -510,9 +597,6 @@ function openCharacterSelect() {
   if (selectScreen) selectScreen.classList.remove("hidden");
 }
 
-gameDifficulty = window.gameDifficulty || gameDifficulty || "easy";
-window.gameDifficulty = gameDifficulty;
-
 function getDifficultyMult() {
   return gameDifficulty === "hard" ? 2 : 1;
 }
@@ -520,6 +604,7 @@ function getDifficultyMult() {
 function setDifficulty(mode) {
   gameDifficulty = mode === "hard" ? "hard" : "easy";
   window.gameDifficulty = gameDifficulty;
+  window.currentDifficulty = gameDifficulty;
 
   const easyBtn = document.getElementById("diff-easy-btn");
   const hardBtn = document.getElementById("diff-hard-btn");
@@ -528,6 +613,7 @@ function setDifficulty(mode) {
   if (hardBtn) hardBtn.classList.toggle("active", gameDifficulty === "hard");
 }
 window.setDifficulty = setDifficulty;
+
 function startTimer(customMs = null) {
   stopTimer();
   const bonusMs = Math.max(0, Number(selectedA?.effect?.bonusTimeSec || 0)) * 1000;
@@ -564,6 +650,7 @@ function startTimer(customMs = null) {
     }
   }, 50);
 }
+
 function stopTimer() {
   if (timerId !== null) {
     clearInterval(timerId);
@@ -584,6 +671,7 @@ function showDamage(el, amount, isCrit = false) {
   void el.offsetWidth;
   el.classList.add("show");
 }
+
 function updateHP() {
   const maxHpA = (selectedA && selectedA.maxHp) || 100;
   const maxHpB = (selectedB && selectedB.maxHp) || 100;
@@ -673,8 +761,8 @@ function onSelect(idx) {
 
     const timeLeftText = timerText ? parseFloat(timerText.textContent) : 0;
     const remainSec = Number.isFinite(timeLeftText) ? Math.max(0, timeLeftText) : 0;
-    const diffMult = getDifficultyMult(); // 1 nếu "easy", 2 nếu "hard"
-const rawScore = (100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5)) * diffMult;
+    const diffMult = getDifficultyMult();
+    const rawScore = (80 + (currentCombo - 1) * 15 + Math.round(remainSec * 3)) * diffMult;
 
     const result =
       typeof triggerAttackEffects === "function"
@@ -694,7 +782,13 @@ const rawScore = (100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5)) * d
             label: ""
           };
 
-    currentScore += result.gainedScore;
+    currentScore += computeDamageScaledScore(result.dmg, {
+      isCrit: Boolean(result.isCrit),
+      combo: currentCombo,
+      baseScore: result.gainedScore
+    });
+    updateScoreUI();
+
     hpB = Math.max(0, hpB - result.dmg);
 
     if (result.healed > 0 && typeof hpA === "number") {
@@ -742,7 +836,7 @@ const rawScore = (100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5)) * d
             side: "b"
           })
         : {
-            dmg: selectedB?.counterAtk || selectedB?.atk || 20,
+            dmg: selectedB?.counterAtk || 20,
             healed: 0,
             gainedScore: 0,
             isCrit: false,
@@ -769,7 +863,7 @@ const rawScore = (100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5)) * d
     playAnim(fighterB, "attack-b", 260);
     setTimeout(() => {
       playAnim(fighterA, "hurt-shake", 400);
-      showDamage(dmgBEl, result.dmg, result.isCrit);
+      showDamage(dmgAEl, result.dmg, result.isCrit);
       updateHP();
       if (!checkEnd()) {
         turnCount++;
@@ -783,17 +877,21 @@ const rawScore = (100 + (currentCombo - 1) * 25 + Math.round(remainSec * 5)) * d
     logEl.textContent = `Sai rồi! Đáp án đúng là ${rightAns} — ${selectedB.shortName} phản đòn (-${result.dmg} HP)${critTag}${healTag}!`;
   }
 }
+
 function startSelectedBattle() {
+  prepareNewMatchTokenAndUi();
   currentScore = 0;
   currentCombo = 0;
   maxComboInMatch = 0;
-  scoreSavedThisMatch = false;
+  enemyCombo = 0;
   stopTimer();
   hpA = selectedA.maxHp || 100;
   hpB = selectedB.maxHp || 100;
   turnCount = 0;
   applySelectedCharacters();
+  window.warmupMatchNow?.();
   updateHP();
+  updateScoreUI();
   if (winnerOverlay) winnerOverlay.classList.add("hidden");
   if (selectScreen) selectScreen.classList.add("hidden");
   if (logEl) {
@@ -801,6 +899,7 @@ function startSelectedBattle() {
   }
   renderQuestion();
 }
+
 function playAnim(el, cls, ms = 400) {
   if (!el) return;
   el.classList.remove(cls);
@@ -814,11 +913,13 @@ function showWinner(title, sub) {
   if (winnerSub) winnerSub.textContent = sub;
   if (winnerOverlay) winnerOverlay.classList.remove("hidden");
 }
+
 function checkEnd() {
   if (isMatchEnded) return true;
 
   if (hpB <= 0) {
     isMatchEnded = true;
+    window.isMatchEnded = true;
     stopTimer();
     if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
       bgm.stop();
@@ -836,6 +937,7 @@ function checkEnd() {
 
   if (hpA <= 0) {
     isMatchEnded = true;
+    window.isMatchEnded = true;
     stopTimer();
     if (typeof bgm !== "undefined" && bgm && typeof bgm.stop === "function") {
       bgm.stop();
@@ -854,38 +956,94 @@ function checkEnd() {
   return false;
 }
 
-// Nếu bạn đã có sẵn hàm finishMatch(won, title, sub) ở chỗ khác trong script.js,
-// hãy đưa khối `if (!hasRewardedThisMatch) { ... }` vào bên trong hàm finishMatch đó
-// và xóa bản finishMatch trùng lặp để tránh ghi đè.
-function finishMatch(won, title, sub) {
-  const overlay = document.getElementById("winner-overlay");
-  const titleEl = document.getElementById("winner-title");
-  const subEl = document.getElementById("winner-sub");
+function syncLeftEndgameDropBox(won, dropRes) {
+  const overlayEl = document.getElementById("winner-overlay");
+  let leftBox = document.getElementById("left-endgame-drop-box");
+  if (!overlayEl || overlayEl.classList.contains("hidden")) {
+    if (leftBox) leftBox.style.setProperty("display", "none", "important");
+    return;
+  }
+  if (!leftBox) {
+    leftBox = document.createElement("aside");
+    leftBox.id = "left-endgame-drop-box";
+    document.body.appendChild(leftBox);
+  }
 
-  if (titleEl && title) titleEl.textContent = title;
-  if (subEl && sub) subEl.textContent = sub;
-  if (overlay) overlay.classList.remove("hidden");
+  const esc = (v) =>
+    String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const isNarrow = window.innerWidth < 1180;
+  leftBox.style.cssText = isNarrow
+    ? "position:fixed;left:12px;bottom:12px;width:min(250px,calc(100vw - 24px));z-index:2147483647;background:#181b2e;border:2px solid #ffd166;border-radius:14px;padding:12px;color:#f8fafc;box-shadow:0 12px 30px rgba(0,0,0,0.85);visibility:visible;opacity:1;"
+    : "position:fixed;left:18px;top:50%;transform:translateY(-50%);width:255px;z-index:2147483647;background:#181b2e;border:2px solid #ffd166;border-radius:14px;padding:14px;color:#f8fafc;box-shadow:0 12px 30px rgba(0,0,0,0.85);visibility:visible;opacity:1;";
+
+  if (!won) {
+    leftBox.innerHTML = `<div style="font-size:14px;font-weight:900;color:#ffd166;margin-bottom:8px;">🎁 KẾT QUẢ RỚT ĐỒ</div><div style="font-size:12.5px;color:#cbd5e1;line-height:1.45;">Thua trận không rớt trang bị. Thắng đối thủ máy để có cơ hội rớt <strong>1 trang bị</strong>.</div>`;
+  } else if (dropRes && dropRes.dropped && dropRes.item) {
+    const eq = dropRes.item;
+    const rarity = String(dropRes.rarity || eq.rarity || "common").toUpperCase();
+    leftBox.innerHTML = `<div style="font-size:14px;font-weight:900;color:#ffd166;margin-bottom:10px;">🎁 ĐÃ RỚT 1 TRANG BỊ</div><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:12px;border-radius:10px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.4);"><img src="${esc(eq.img || "")}" alt="${esc(eq.name)}" style="width:64px;height:64px;object-fit:contain;border-radius:8px;background:rgba(0,0,0,0.35);padding:4px;" onerror="this.style.visibility='hidden'" /><div style="font-size:14px;font-weight:800;color:#fff;">${esc(eq.name)}</div><span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,209,102,0.2);color:#ffd166;">${esc(rarity)} ${dropRes.isNew ? "• MỚI" : "• ĐÃ CÓ"}</span><div style="font-size:12px;color:#fde68a;">${esc(eq.desc || "")}</div></div>`;
+  } else {
+    leftBox.innerHTML = `<div style="font-size:14px;font-weight:900;color:#ffd166;margin-bottom:8px;">🎁 KẾT QUẢ RỚT ĐỒ</div><div style="font-size:12.5px;color:#cbd5e1;line-height:1.45;">Trận này không rớt trang bị nào.</div>`;
+  }
+
+  leftBox.style.setProperty("display", "block", "important");
+}
+
+function finishMatch(won, titleText, subText) {
+  lastMatchWon = Boolean(won);
+  window.lastMatchWon = lastMatchWon;
+
+  const scoreEl = document.getElementById("final-score");
+  const comboEl = document.getElementById("final-combo");
+  const statusEl = document.getElementById("score-status");
+  const saveBtn = document.getElementById("submit-score-btn");
+
+  if (scoreEl) scoreEl.textContent = String(currentScore);
+  if (comboEl) comboEl.textContent = `x${maxComboInMatch}`;
+  if (statusEl) statusEl.textContent = "";
+  if (saveBtn) saveBtn.disabled = false;
 
   if (!hasRewardedThisMatch) {
     hasRewardedThisMatch = true;
-    const currentScore =
-      typeof score === "number" ? score : (typeof window.score === "number" ? window.score : 0);
-    const currentMaxCombo =
-      typeof maxCombo === "number" ? maxCombo :
-      (typeof bestCombo === "number" ? bestCombo :
-      (typeof window.maxCombo === "number" ? window.maxCombo : 0));
-    const currentDiff =
-      typeof currentDifficulty === "string" ? currentDifficulty :
-      (window.currentDifficulty || window.difficulty || "easy");
+    rewardGachaAfterMatch(lastMatchWon, currentScore, maxComboInMatch, gameDifficulty, matchDropSequence);
 
-    rewardGachaAfterMatch(Boolean(won), currentScore, currentMaxCombo, currentDiff);
+    if (lastMatchWon) {
+      window.EquipDropSystem?.resetMatchDropGuard?.();
+      lastDroppedEquipResult =
+        window.EquipDropSystem?.rollOnceForMatch?.({
+          difficulty: gameDifficulty,
+          enemyChar: selectedB,
+          matchToken: matchDropSequence
+        }) ||
+        window.EquipDropSystem?.roll?.({
+          difficulty: gameDifficulty,
+          enemyChar: selectedB
+        }) ||
+        null;
+    } else {
+      lastDroppedEquipResult = null;
+    }
   }
+
+  window.lastDroppedEquipResult = lastDroppedEquipResult;
+
+  if (typeof showWinner === "function") {
+    showWinner(titleText, subText);
+  }
+
+  syncLeftEndgameDropBox(lastMatchWon, lastDroppedEquipResult);
+  window.refreshWinnerLeaderboard?.();
 }
+
 const GACHA_STORAGE_KEY = "quiz_battle_gacha_v1";
-let currentMatchToken = 1;
 let lastRewardedMatchToken = null;
 
-function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy", matchToken = currentMatchToken) {
+function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy", matchToken = matchDropSequence) {
   if (lastRewardedMatchToken === matchToken) {
     return null;
   }
@@ -929,31 +1087,7 @@ function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy"
     return null;
   }
 }
-function resetMatchStats() {
-  stopTimer();
-  if (typeof clearAllFx === "function") {
-    clearAllFx();
-  }
 
-  currentScore = 0;
-  currentCombo = 0;
-  maxComboInMatch = 0;
-  enemyCombo = 0;
-  turnCount = 1;
-  isLocked = false;
-
-  const maxHpA = selectedA?.maxHp || 100;
-  const maxHpB = selectedB?.maxHp || 100;
-  hpA = maxHpA;
-  hpB = maxHpB;
-
-  if (typeof updateHP === "function") {
-    updateHP();
-  }
-  if (typeof updateScoreUI === "function") {
-    updateScoreUI();
-  }
-}
 function renderQuestion() {
   isLocked = false;
   isPaused = false;
@@ -973,7 +1107,6 @@ function renderQuestion() {
   if (generator) {
     currentQuestion = generator(diff);
   } else {
-    // Fallback dự phòng tối thiểu để trận đấu vẫn chạy được
     const a = Math.floor(Math.random() * 20) + 5;
     const b = Math.floor(Math.random() * 20) + 5;
     const ans = String(a + b);
@@ -1000,11 +1133,13 @@ function renderQuestion() {
 
   startTimer(QUESTION_TIME_MS);
 }
+
 window.BATTLE_TIMERS = window.BATTLE_TIMERS || {
   scoreTick: null,
   autoTurn: null,
   nextQuestion: null
 };
+
 function clearAllBattleLoops() {
   if (typeof stopTimer === "function") stopTimer();
   if (typeof clearAllFx === "function") clearAllFx();
@@ -1015,9 +1150,14 @@ function clearAllBattleLoops() {
     window.BATTLE_TIMERS[key] = null;
   });
 }
+
 function resetGame() {
-  hasRewardedThisMatch = false
-  stopTimer();
+  clearAllBattleLoops();
+  prepareNewMatchTokenAndUi();
+  currentScore = 0;
+  currentCombo = 0;
+  maxComboInMatch = 0;
+  enemyCombo = 0;
   isPaused = false;
   isLocked = false;
   turnCount = 0;
@@ -1030,18 +1170,23 @@ function resetGame() {
   if (fighterA) fighterA.classList.remove("attack-a", "hurt-shake");
   if (fighterB) fighterB.classList.remove("attack-b", "hurt-shake");
   updateHP();
-if (selectedA) preloadFighterEffects(selectedA);
-if (selectedB) preloadFighterEffects(selectedB);
+  updateScoreUI();
+  if (selectedA && typeof preloadFighterEffects === "function") preloadFighterEffects(selectedA);
+  if (selectedB && typeof preloadFighterEffects === "function") preloadFighterEffects(selectedB);
   if (winnerOverlay) winnerOverlay.classList.add("hidden");
   if (selectScreen) selectScreen.classList.add("hidden");
-  if (logEl) {
+  if (logEl && selectedA && selectedB) {
     logEl.textContent = `Trận mới: ${selectedA.shortName} (${maxHpA} HP) vs ${selectedB.shortName} (${maxHpB} HP)!`;
   }
 
-  bgm.start();
+  if (typeof bgm !== "undefined" && bgm && typeof bgm.start === "function") {
+    bgm.start(true);
+  }
   renderQuestion();
 }
+
 renderPickerButtons();
+
 function togglePause() {
   if (typeof isLocked !== "undefined" && isLocked) return;
   if (typeof isMatchEnded !== "undefined" && isMatchEnded) return;
@@ -1051,7 +1196,6 @@ function togglePause() {
   if (!isPaused) {
     isPaused = true;
 
-    // Lưu thời gian còn lại nếu có biến/hàm hỗ trợ
     if (typeof remainingMs === "number" && typeof pausedRemainingMs !== "undefined") {
       pausedRemainingMs = Math.max(0, remainingMs);
     }
@@ -1071,16 +1215,14 @@ function togglePause() {
     isPaused = false;
     if (typeof setDisabled === "function") setDisabled(false);
     if (typeof bgm !== "undefined" && bgm && typeof bgm.start === "function") {
-      bgm.start();
+      bgm.start(false);
     }
     if (logEl) logEl.textContent = "Tiếp tục chiến đấu!";
     if (typeof startTimer === "function") {
       const resumeMs =
         typeof pausedRemainingMs === "number" && pausedRemainingMs > 0
           ? pausedRemainingMs
-          : typeof QUESTION_TIME_MS !== "undefined"
-          ? QUESTION_TIME_MS
-          : 15000;
+          : QUESTION_TIME_MS;
       startTimer(resumeMs);
     }
 
@@ -1092,90 +1234,11 @@ function togglePause() {
   }
 }
 window.togglePause = togglePause;
-const LEADERBOARD_KEY = "math_arena_1v1_leaderboard_v1";
-function resetBattleStateForRematch() {
-  clearAllBattleLoops();
 
-  // Reset chỉ số trận đấu (tên biến khớp với code của bạn)
-  if (typeof currentScore !== "undefined") currentScore = 0;
-  if (typeof score !== "undefined") score = 0;
-  if (typeof currentCombo !== "undefined") currentCombo = 0;
-  if (typeof maxCombo !== "undefined") maxCombo = 0;
-  if (typeof isLocked !== "undefined") isLocked = false;
-  if (typeof isGameOver !== "undefined") isGameOver = false;
-
-  // Khôi phục HP 2 đấu sĩ
-  if (selectedA && fighterA) fighterA.hp = fighterA.maxHp ?? selectedA.maxHp;
-  if (selectedB && fighterB) fighterB.hp = fighterB.maxHp ?? selectedB.maxHp;
-
-  if (typeof updateHpUI === "function") updateHpUI();
-  if (typeof updateScoreUI === "function") updateScoreUI();
-}
-function loadLeaderboard() {
-  try {
-    const raw = localStorage.getItem(LEADERBOARD_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveScoreToLeaderboard(playerName, charName, score, maxCombo, won) {
-  const list = loadLeaderboard();
-  list.push({
-    name: (playerName || charName || "Người chơi").trim().slice(0, 16),
-    fighter: charName,
-    score: Math.max(0, Math.round(score)),
-    maxCombo: maxCombo || 0,
-    result: won ? "Thắng" : "Thua",
-    date: new Date().toLocaleDateString("vi-VN")
-  });
-
-  list.sort((a, b) => b.score - a.score || b.maxCombo - a.maxCombo);
-  const top10 = list.slice(0, 10);
-  localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(top10));
-  return top10;
-}
-
-function renderLeaderboardHtml() {
-  const list = loadLeaderboard();
-  if (!list.length) {
-    return `<div class="lb-empty">Chưa có kỷ lục nào. Đấu một trận để ghi tên lên bảng xếp hạng!</div>`;
-  }
-
-  return `
-    <table class="lb-table">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Người chơi</th>
-          <th>Đấu sĩ</th>
-          <th>Điểm</th>
-          <th>Combo</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${list
-          .map(
-            (item, i) => `
-          <tr>
-            <td>${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</td>
-            <td>${item.name}</td>
-            <td>${item.fighter}</td>
-            <td><strong>${item.score}</strong></td>
-            <td>x${item.maxCombo}</td>
-          </tr>
-        `
-          )
-          .join("")}
-      </tbody>
-    </table>
-  `;
-}
 const SUPABASE_URL = "https://ugcpvgdetoxofxapwzcm.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_yde2bmmODe3dT_AAUTdpUQ_SzG1CK98";
 const LEADERBOARD_TABLE = "leaderboard";
+const LOCAL_LB_KEY = "quiz_battle_local_leaderboard_v1";
 
 function isSupabaseConfigured() {
   return (
@@ -1186,95 +1249,174 @@ function isSupabaseConfigured() {
   );
 }
 
+function readLocalLeaderboard() {
+  try {
+    const raw = localStorage.getItem(LOCAL_LB_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeLocalLeaderboard(entry) {
+  try {
+    const list = readLocalLeaderboard();
+    list.push(entry);
+    list.sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
+    localStorage.setItem(LOCAL_LB_KEY, JSON.stringify(list.slice(0, 20)));
+  } catch (_) {}
+}
+
+function normalizeLeaderboardRow(row) {
+  const rawCombo = row.combo ?? row.max_combo ?? 1;
+  const comboStr = String(rawCombo).startsWith("x") ? String(rawCombo) : `x${Number(rawCombo) || 1}`;
+  return {
+    player_name: row.player_name ?? row.name ?? "Người chơi",
+    fighter: row.fighter ?? row.character ?? "—",
+    score: Number(row.score ?? 0),
+    combo: comboStr
+  };
+}
+
+async function fetchOnlineLeaderboard(limit = 10) {
+  if (!isSupabaseConfigured()) return [];
+
+  const endpoints = [
+    `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?select=*&order=score.desc&limit=${limit}`,
+    `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?select=*&limit=${limit}`
+  ];
+
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      if (!res.ok) continue;
+      const rows = await res.json();
+      if (Array.isArray(rows)) {
+        return rows
+          .map(normalizeLeaderboardRow)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, limit);
+      }
+    } catch (_) {}
+  }
+
+  return [];
+}
+
 async function submitScoreOnline({ playerName, fighterName, score, maxCombo, won }) {
+  const cleanName = (playerName || fighterName || "Người chơi").trim().slice(0, 18);
+  const safeScore = Math.max(0, Math.round(Number(score) || 0));
+  const safeCombo = Math.max(0, Math.round(Number(maxCombo) || 0));
+  const localEntry = {
+    player_name: cleanName,
+    fighter: fighterName || "Unknown",
+    score: safeScore,
+    combo: `x${Math.max(1, safeCombo)}`
+  };
+  writeLocalLeaderboard(localEntry);
+
   if (!isSupabaseConfigured()) {
     return { ok: false, reason: "config" };
   }
 
-  const cleanName = (playerName || fighterName || "Người chơi").trim().slice(0, 18);
-  const playerKey = cleanName.toLowerCase();
-  const safeScore = Math.max(0, Math.round(score || 0));
-  const safeCombo = Math.max(0, Math.round(maxCombo || 0));
-
-  // 1. Kiểm tra xem tên này đã có trên BXH chưa
-  const checkUrl =
-    `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}` +
-    `?select=id,score,max_combo` +
-    `&player_key=eq.${encodeURIComponent(playerKey)}` +
-    `&limit=1`;
-
-  const checkRes = await fetch(checkUrl, {
-    headers: { apikey: SUPABASE_ANON_KEY }
-  });
-
-  if (!checkRes.ok) {
-    return { ok: false, reason: "read_error" };
-  }
-
-  const existing = await checkRes.json();
-  const prev = Array.isArray(existing) && existing.length ? existing[0] : null;
-
-  // 2. Nếu đã có và điểm mới không cao hơn kỷ lục cũ thì không ghi đè
-  if (prev && (safeScore < prev.score || (safeScore === prev.score && safeCombo <= prev.max_combo))) {
-    return { ok: true, beaten: false, bestScore: prev.score };
-  }
-
-  const payload = {
-    player_name: cleanName,
-    player_key: playerKey,
-    fighter: fighterName || "Unknown",
-    score: safeScore,
-    max_combo: safeCombo,
-    result: won ? "Thắng" : "Thua"
+  const headers = {
+    "Content-Type": "application/json",
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    Prefer: "return=representation"
   };
 
-  // 3. Nếu đã có kỷ lục cũ thì PATCH cập nhật; chưa có thì POST mới
-  const targetUrl = prev
-    ? `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?id=eq.${prev.id}`
-    : `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}`;
-
-  const saveRes = await fetch(targetUrl, {
-    method: prev ? "PATCH" : "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: SUPABASE_ANON_KEY,
-      Prefer: "return=minimal"
+  const payloads = [
+    {
+      player_name: cleanName,
+      player_key: cleanName.toLowerCase(),
+      fighter: fighterName || "Unknown",
+      score: safeScore,
+      max_combo: safeCombo,
+      result: won ? "Thắng" : "Thua"
     },
-    body: JSON.stringify(payload)
-  });
+    {
+      player_name: cleanName,
+      fighter: fighterName || "Unknown",
+      score: safeScore,
+      combo: `x${Math.max(1, safeCombo)}`
+    },
+    {
+      player_name: cleanName,
+      score: safeScore
+    }
+  ];
 
-  if (!saveRes.ok) {
-    return { ok: false, reason: "write_error" };
+  for (const body of payloads) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body)
+      });
+      if (res.ok) {
+        return { ok: true, beaten: true, bestScore: safeScore };
+      }
+    } catch (_) {}
   }
 
-  return { ok: true, beaten: true, bestScore: safeScore };
+  return { ok: false, reason: "write_error" };
 }
-async function fetchOnlineLeaderboard(limit = 10) {
-  if (!isSupabaseConfigured()) {
-    return [];
+
+function findLeaderboardMount() {
+  const candidates = [
+    document.getElementById("winner-leaderboard-box"),
+    document.getElementById("leaderboard-list"),
+    document.getElementById("winner-leaderboard"),
+    document.getElementById("leaderboard-body"),
+    document.querySelector("#winner-overlay .lb-panel"),
+    document.querySelector("#winner-overlay [id*='leaderboard']"),
+    document.querySelector("#winner-overlay .leaderboard")
+  ];
+  for (const el of candidates) {
+    if (el) return el;
   }
 
-  const url =
-    `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}` +
-    `?select=id,player_name,fighter,score,max_combo,result,created_at` +
-    `&order=score.desc,max_combo.desc,created_at.desc` +
-    `&limit=${limit}`;
-
-const res = await fetch(url, {
-  headers: {
-    apikey: SUPABASE_ANON_KEY
+  const overlay = document.getElementById("winner-overlay");
+  if (!overlay) return null;
+  for (const box of overlay.querySelectorAll("div, section")) {
+    const txt = (box.textContent || "").toUpperCase();
+    if (txt.includes("BẢNG XẾP HẠNG") && box.children.length >= 2) {
+      return box.lastElementChild;
+    }
   }
-});
-
-  if (!res.ok) return [];
-  const rows = await res.json();
-  return Array.isArray(rows) ? rows : [];
+  return null;
 }
-async function renderOnlineLeaderboard(containerEl) {
+
+function escapeHtml(str = "") {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function renderOnlineLeaderboard(containerEl = findLeaderboardMount()) {
   if (!containerEl) return;
   containerEl.innerHTML = `<div class="lb-loading">Đang tải bảng xếp hạng...</div>`;
 
-  const rows = await fetchOnlineLeaderboard(10);
+  let rows = await fetchOnlineLeaderboard(10);
+  let fromLocal = false;
+
+  if (!rows.length) {
+    rows = readLocalLeaderboard()
+      .map(normalizeLeaderboardRow)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+    fromLocal = true;
+  }
+
   if (!rows.length) {
     containerEl.innerHTML = `<div class="lb-empty">Chưa có điểm nào trên bảng xếp hạng.</div>`;
     return;
@@ -1300,199 +1442,60 @@ async function renderOnlineLeaderboard(containerEl) {
             <td>${escapeHtml(r.player_name)}</td>
             <td>${escapeHtml(r.fighter)}</td>
             <td><strong>${r.score}</strong></td>
-            <td>x${r.max_combo}</td>
+            <td>${escapeHtml(r.combo)}</td>
           </tr>
         `
           )
           .join("")}
       </tbody>
     </table>
+    ${fromLocal ? `<div style="font-size:11px;color:#94a3b8;text-align:right;margin-top:4px;">Đang hiển thị bản lưu cục bộ</div>` : ""}
   `;
 }
 
-function escapeHtml(str = "") {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-currentScore = 0;
-currentCombo = 0;
-enemyCombo = 0;
-maxComboInMatch = 0;
-scoreSavedThisMatch = false;
-// Đặt ở nhánh TRẢ LỜI ĐÚNG:
+window.refreshWinnerLeaderboard = function () {
+  return renderOnlineLeaderboard(findLeaderboardMount());
+};
 
-function finishMatch(won, titleText, subText) {
-  lastMatchWon = Boolean(won);
-  const scoreEl = document.getElementById("final-score");
-  const comboEl = document.getElementById("final-combo");
-  const statusEl = document.getElementById("score-status");
-  const saveBtn = document.getElementById("submit-score-btn");
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const label = (btn.textContent || "").trim().toLowerCase();
 
-  if (scoreEl) scoreEl.textContent = String(currentScore);
-  if (comboEl) comboEl.textContent = `x${maxComboInMatch}`;
-  if (statusEl) statusEl.textContent = "";
-  if (saveBtn) saveBtn.disabled = false;
+  if (btn.id === "submit-score-btn" || label.includes("lưu điểm")) {
+    const nameInput =
+      document.getElementById("player-name-input") ||
+      document.querySelector("#winner-overlay input[type='text']");
+    const playerName = (nameInput?.value || "").trim() || "Người chơi";
+    const score = Number(document.getElementById("final-score")?.textContent || currentScore || 0);
+    const comboNum = parseInt(
+      String(document.getElementById("final-combo")?.textContent || maxComboInMatch || 0).replace(/\D+/g, ""),
+      10
+    ) || 0;
+    const fighter = selectedA?.shortName || selectedA?.name || selectedA?.id || "Đấu sĩ";
 
-  if (typeof showWinner === "function") {
-    showWinner(titleText, subText);
-  }
-  refreshWinnerLeaderboard();
-}
-
-async function refreshWinnerLeaderboard() {
-  const box = document.getElementById("winner-leaderboard-box");
-  if (typeof renderOnlineLeaderboard === "function") {
-    await renderOnlineLeaderboard(box);
-  }
-}
-
-async function handleSaveScore() {
-  const inputEl = document.getElementById("player-name-input");
-  const statusEl = document.getElementById("score-status");
-  const saveBtn = document.getElementById("submit-score-btn");
-
-  if (scoreSavedThisMatch) {
-    if (statusEl) statusEl.textContent = "Trận này đã lưu điểm rồi!";
-    return;
-  }
-
-  const playerName = (
-    (inputEl && inputEl.value) ||
-    (selectedA && selectedA.shortName) ||
-    "Người chơi"
-  ).trim();
-
-  if (saveBtn) saveBtn.disabled = true;
-  if (statusEl) statusEl.textContent = "Đang gửi điểm lên bảng xếp hạng...";
-
-  const res = await submitScoreOnline({
-    playerName,
-    fighterName: (selectedA && selectedA.shortName) || "Unknown",
-    score: currentScore,
-    maxCombo: maxComboInMatch,
-    won: lastMatchWon
-  });
-
-  if (res.ok) {
-    scoreSavedThisMatch = true;
-    if (statusEl) {
-      statusEl.textContent = res.beaten
-        ? `Đã cập nhật kỷ lục ${res.bestScore} điểm cho "${playerName}"!`
-        : `Chưa vượt kỷ lục cũ (${res.bestScore} điểm) của "${playerName}".`;
-    }
-    await refreshWinnerLeaderboard();
-  } else {
-    if (saveBtn) saveBtn.disabled = false;
-    if (statusEl) {
-      statusEl.textContent = "Chưa lưu được — kiểm tra lại SUPABASE_URL, ANON_KEY hoặc quyền Supabase.";
-    }
-  }
-}
-(function ensureMatchPtsReward() {
-  const GACHA_KEY = "quiz_battle_gacha_v1";
-  let rewardedMatchToken = null;
-  let matchCounter = 1;
-
-  function getCurrentMatchToken() {
-    return `${matchCounter}`;
-  }
-
-  function rewardPtsOnce(wonOverride = null) {
-    const token = getCurrentMatchToken();
-    if (rewardedMatchToken === token) return;
-    rewardedMatchToken = token;
-
-    const titleText = (document.getElementById("winner-title")?.textContent || "").toUpperCase();
-    const won =
-      typeof wonOverride === "boolean"
-        ? wonOverride
-        : !(titleText.includes("THUA") || titleText.includes("THẤT BẠI"));
-
-    const sc =
-      typeof currentScore === "number" ? currentScore :
-      typeof score === "number" ? score :
-      typeof window.score === "number" ? window.score : 0;
-
-    const cb =
-      typeof maxComboInMatch === "number" ? maxComboInMatch :
-      typeof maxCombo === "number" ? maxCombo :
-      typeof bestCombo === "number" ? bestCombo : 0;
-
-    const diff =
-      typeof currentDifficulty === "string" ? currentDifficulty :
-      (window.currentDifficulty || window.difficulty || "easy");
-
-    try {
-      const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null") || {
-        coins: 250,
-        tickets: 2,
-        unlocked: ["nobita", "doraemon", "luffy"],
-        stars: {}
-      };
-
-      const basePts = won ? 80 : 35;
-      const scoreBonus = Math.floor(Math.max(0, sc) / 25);
-      const comboBonus = Math.max(0, cb) * 10;
-      const diffMult = String(diff).toLowerCase() === "hard" ? 1.5 : 1;
-      const earnedPts = Math.round((basePts + scoreBonus + comboBonus) * diffMult);
-
-      raw.coins = (Number(raw.coins) || 0) + earnedPts;
-
-      let earnedTicket = false;
-      if ((won && Math.random() < 0.35) || cb >= 5) {
-        raw.tickets = (Number(raw.tickets) || 0) + 1;
-        earnedTicket = true;
-      }
-
-      localStorage.setItem(GACHA_KEY, JSON.stringify(raw));
-
-      const statusEl = document.getElementById("score-status");
-      if (statusEl) {
-        statusEl.textContent = `${won ? "Thắng trận" : "Thua trận"}: +${earnedPts} Pts Gacha${
-          earnedTicket ? " và +1 Vé quay!" : "!"
-        } (Tổng: ${raw.coins} Pts)`;
-      }
-    } catch (err) {
-      console.error("Lỗi cộng Pts Gacha:", err);
-    }
-  }
-
-  // Bọc finishMatch nếu hàm này tồn tại
-  if (typeof window.finishMatch === "function") {
-    const origFinishMatch = window.finishMatch;
-    window.finishMatch = function (won, title, sub) {
-      const res = origFinishMatch.apply(this, arguments);
-      rewardPtsOnce(Boolean(won));
-      return res;
-    };
-  }
-
-  // Bọc resetGame để sang ván mới cho phép cộng Pts lại
-  if (typeof window.resetGame === "function") {
-    const origResetGame = window.resetGame;
-    window.resetGame = function () {
-      matchCounter++;
-      return origResetGame.apply(this, arguments);
-    };
-  }
-
-  // Dự phòng: nếu #winner-overlay hiện lên theo cách khác vẫn cộng Pts
-  const overlay = document.getElementById("winner-overlay");
-  if (overlay && typeof MutationObserver !== "undefined") {
-    const obs = new MutationObserver(() => {
-      if (!overlay.classList.contains("hidden")) {
-        rewardPtsOnce(null);
-      }
+    const res = await submitScoreOnline({
+      playerName,
+      fighterName: fighter,
+      score,
+      maxCombo: comboNum,
+      won: Boolean(lastMatchWon)
     });
-    obs.observe(overlay, { attributes: true, attributeFilter: ["class"] });
+
+    const statusEl = document.getElementById("score-status");
+    if (statusEl) {
+      statusEl.textContent = res.ok
+        ? "Đã lưu điểm lên BXH Online!"
+        : "Đã lưu điểm cục bộ (kiểm tra quyền RLS/cột trên Supabase nếu chưa lên online).";
+    }
+    await window.refreshWinnerLeaderboard();
+  } else if (label.includes("tải lại") || btn.id === "refresh-leaderboard-btn") {
+    await window.refreshWinnerLeaderboard();
   }
-})();
+});
+
 window.grantGachaTest = function (pts = 1000, tickets = 5) {
-  const KEY = "quiz_battle_gacha_v1";
-  const data = JSON.parse(localStorage.getItem(KEY) || "null") || {
+  const data = JSON.parse(localStorage.getItem(GACHA_STORAGE_KEY) || "null") || {
     coins: 250,
     tickets: 2,
     unlocked: ["nobita", "doraemon", "luffy"],
@@ -1502,11 +1505,12 @@ window.grantGachaTest = function (pts = 1000, tickets = 5) {
   data.coins = Math.max(0, (Number(data.coins) || 0) + Number(pts || 0));
   data.tickets = Math.max(0, (Number(data.tickets) || 0) + Number(tickets || 0));
 
-  localStorage.setItem(KEY, JSON.stringify(data));
+  localStorage.setItem(GACHA_STORAGE_KEY, JSON.stringify(data));
   if (typeof renderGachaHud === "function") renderGachaHud();
   if (typeof updateGachaUi === "function") updateGachaUi();
   return data;
 };
+
 function findFighterInGame(idOrObj) {
   const pool =
     (Array.isArray(window.CHARACTERS) && window.CHARACTERS) ||
@@ -1522,29 +1526,16 @@ function findFighterInGame(idOrObj) {
   return pool.find((f) => f && f.id === idOrObj) || null;
 }
 
-function syncPickedFightersFromStorage() {
-  const urlParams = new URLSearchParams(window.location.search);
-  let rawA = urlParams.get("a") || urlParams.get("aId");
-  let rawB = urlParams.get("b") || urlParams.get("bId");
-  let diff = urlParams.get("diff") || urlParams.get("difficulty");
-
-  if (!rawA || !rawB || !diff) {
-    try {
-      const picked = JSON.parse(localStorage.getItem("quiz_battle_pick_v1") || "null");
-      if (picked && typeof picked === "object") {
-        rawA = rawA ?? picked.aId ?? picked.fighterA ?? picked.sideA ?? picked.a ?? null;
-        rawB = rawB ?? picked.bId ?? picked.fighterB ?? picked.sideB ?? picked.b ?? null;
-        diff = diff ?? picked.difficulty ?? null;
-      }
-    } catch (_) {}
+setInterval(() => {
+  const overlay = document.getElementById("winner-overlay");
+  if (overlay && !overlay.classList.contains("hidden")) {
+    syncLeftEndgameDropBox(Boolean(window.lastMatchWon), window.lastDroppedEquipResult ?? null);
+  } else {
+    const box = document.getElementById("left-endgame-drop-box");
+    if (box) box.style.setProperty("display", "none", "important");
   }
+}, 250);
 
-  const foundA = typeof findFighterInGame === "function" ? findFighterInGame(rawA) : null;
-  const foundB = typeof findFighterInGame === "function" ? findFighterInGame(rawB) : null;
-
-  if (foundA && typeof selectedA !== "undefined") selectedA = foundA;
-  if (foundB && typeof selectedB !== "undefined") selectedB = foundB;
-  if (diff && typeof currentDifficulty !== "undefined") currentDifficulty = diff;
-
-  return Boolean(foundA || foundB);
-}
+window.addEventListener("resize", () => {
+  syncLeftEndgameDropBox(Boolean(window.lastMatchWon), window.lastDroppedEquipResult ?? null);
+});

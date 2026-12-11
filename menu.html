@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Battle Arena — Sảnh Chính</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100dvh;
+      background-color: #111;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: sans-serif;
+      overflow: hidden;
+    }
+
+    .lobby-hud {
+      position: relative;
+      width: min(94vw, 900px);
+      height: min(88dvh, 540px);
+      background: linear-gradient(to bottom, #1a0b2e 0%, #4a154b 55%, #b83b5e 85%);
+      border: 4px solid #333;
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .sun {
+      position: absolute;
+      top: 55px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 190px;
+      height: 190px;
+      background: radial-gradient(circle, #ffde7d 20%, #f6416c 100%);
+      border-radius: 50%;
+      box-shadow: 0 0 60px #f6416c;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    .pillars {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-around;
+      padding: 0 40px;
+      pointer-events: none;
+    }
+
+    .pillar {
+      width: 46px;
+      height: 230px;
+      background: linear-gradient(to right, #231942, #3d2c6e, #18112c);
+      border-top: 8px solid #5e548e;
+      opacity: 0.65;
+    }
+
+    .center-hub {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 28px 36px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(255, 209, 102, 0.45);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+
+    .game-title {
+      font-size: clamp(24px, 4vw, 38px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #ffd166;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, 0.9);
+    }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 220px;
+      padding: 15px 38px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ffd166 0%, #f59e0b 100%);
+      border: 2px solid #fff3b0;
+      color: #111827;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-decoration: none;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.55);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .play-btn:hover {
+      transform: translateY(-2px) scale(1.04);
+      box-shadow: 0 10px 26px rgba(255, 209, 102, 0.75);
+      filter: brightness(1.05);
+    }
+
+    .play-btn:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <main class="lobby-hud">
+    <div class="sun"></div>
+    <div class="pillars">
+      <div class="pillar"></div>
+      <div class="pillar"></div>
+      <div class="pillar"></div>
+      <div class="pillar"></div>
+    </div>
+
+    <section class="center-hub">
+      <h1 class="game-title">QUIZ BATTLE ARENA</h1>
+      <div class="lobby-actions" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+        <a id="play-action" href="./select.html" class="play-btn">▶ CHƠI</a>
+        <a id="equip-action" href="./trangbi.js" class="play-btn">🛡️ TRANG BỊ</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="./characters.js"></script>
+  <script src="./trangbi.js"></script>
+  <script src="./equip-drop.js"></script>
+  <script src="./equip-hud.js"></script>
+  <script src="./selected.js"></script>
+  <script>
+    document.getElementById("play-action")?.addEventListener("click", (e) => {
+      if (typeof window.goToSelect === "function") {
+        e.preventDefault();
+        window.goToSelect();
+      } else if (typeof window.openCharacterSelect === "function") {
+        e.preventDefault();
+        window.openCharacterSelect();
+      }
+    });
+
+    document.getElementById("equip-action")?.addEventListener("click", (e) => {
+      if (typeof window.openEquipmentModal === "function") {
+        e.preventDefault();
+        window.openEquipmentModal();
+      }
+    });
+  </script>
+</body>
+</html>

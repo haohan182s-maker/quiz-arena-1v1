@@ -1,3 +1,33 @@
+ function ensureFxElements() {
+    const host =
+      document.querySelector(".fighters-stage") ||
+      document.querySelector(".arena") ||
+      document.body;
+
+    if (host && getComputedStyle(host).position === "static") {
+      host.style.position = "relative";
+    }
+
+    let targetEl = document.getElementById("fx-target-img");
+    if (!targetEl && host) {
+      targetEl = document.createElement("img");
+      targetEl.id = "fx-target-img";
+      targetEl.className = "fx-layer";
+      targetEl.alt = "";
+      host.appendChild(targetEl);
+    }
+
+    let selfEl = document.getElementById("fx-self-img");
+    if (!selfEl && host) {
+      selfEl = document.createElement("img");
+      selfEl.id = "fx-self-img";
+      selfEl.className = "fx-layer fx-layer--self";
+      selfEl.alt = "";
+      host.appendChild(selfEl);
+    }
+
+    return { targetEl, selfEl };
+  }
 (function initFxRenderer() {
   const CHAR_THEME = {
     nobita:   { color: "#38bdf8", accent: "#facc15", badge: "👓" },
@@ -145,36 +175,44 @@
 
   window.FX_TIMERS = window.FX_TIMERS || { target: null, self: null };
 
-  function ensureFxElements() {
-    const host =
-      document.querySelector(".fighters-stage") ||
-      document.querySelector(".arena") ||
-      document.body;
+ 
+  function warmupMatchImages(charA, charB) {
+  const shared = window.EFFECT_ASSETS || {};
+  const rawUrls = [
+    charA?.battleImg,
+    charA?.img,
+    charB?.battleImg,
+    charB?.img,
+    charA?.effect?.effectImg,
+    charA?.effect?.hitImg,
+    charA?.effect?.critImg,
+    charA?.effect?.healImg,
+    charB?.effect?.effectImg,
+    charB?.effect?.hitImg,
+    charB?.effect?.critImg,
+    charB?.effect?.healImg,
+    shared.hit,
+    shared.crit,
+    shared.heal
+  ];
 
-    if (host && getComputedStyle(host).position === "static") {
-      host.style.position = "relative";
+  const uniqueUrls = [
+    ...new Set(
+      rawUrls
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter((u) => u && u !== "..." && !u.startsWith("...") && !u.includes("${"))
+    )
+  ];
+
+  uniqueUrls.forEach((url) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+    if (typeof img.decode === "function") {
+      img.decode().catch(() => {});
     }
-
-    let targetEl = document.getElementById("fx-target-img");
-    if (!targetEl && host) {
-      targetEl = document.createElement("img");
-      targetEl.id = "fx-target-img";
-      targetEl.className = "fx-layer";
-      targetEl.alt = "";
-      host.appendChild(targetEl);
-    }
-
-    let selfEl = document.getElementById("fx-self-img");
-    if (!selfEl && host) {
-      selfEl = document.createElement("img");
-      selfEl.id = "fx-self-img";
-      selfEl.className = "fx-layer fx-layer--self";
-      selfEl.alt = "";
-      host.appendChild(selfEl);
-    }
-
-    return { targetEl, selfEl };
-  }
+  });
+}
 function warmupEffectImages(urls = []) {
   urls
     .filter(Boolean)
@@ -212,7 +250,25 @@ function warmupEffectImages(urls = []) {
       el.classList.remove("is-show", "fx-fly-a", "fx-fly-b", "fx-layer--crit");
     });
   }
+function preloadMatchAssets(charA, charB) {
+  const shared = window.EFFECT_ASSETS || {};
+  const urls = [
+    charA?.battleImg, charA?.img,
+    charB?.battleImg, charB?.img,
+    charA?.effect?.effectImg, charA?.effect?.hitImg, charA?.effect?.critImg, charA?.effect?.healImg,
+    charB?.effect?.effectImg, charB?.effect?.hitImg, charB?.effect?.critImg, charB?.effect?.healImg,
+    shared.hit, shared.crit, shared.heal
+  ].filter((u) => typeof u === "string" && u.trim() && !u.trim().startsWith("..."));
 
+  [...new Set(urls.map((u) => u.trim()))].forEach((url) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+    if (typeof img.decode === "function") {
+      img.decode().catch(() => {});
+    }
+  });
+} 
   function preloadFighterEffects(fighter) {
     const eff = fighter?.effect || {};
     const shared = window.EFFECT_ASSETS || {};
@@ -345,7 +401,14 @@ function getDirectionalTransform(side, isCrit = false) {
     );
   }
 }
-function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = false, flipBase = false) {
+function playFxOnSlot(
+    slotKey,
+    imgUrl,
+    durationMs = 1500,
+    side = "a",
+    isCrit = false,
+    flipBase = false
+  ) {
     const host =
       document.querySelector(".fighters-stage") ||
       document.querySelector(".arena") ||
@@ -372,7 +435,6 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = fa
     freshEl.alt = "";
     freshEl.src = imgUrl;
 
-    // Đặt vị trí tâm xuất phát theo phe & slot
     if (slotKey === "self") {
       freshEl.style.left = side === "b" ? "75%" : "25%";
       freshEl.style.top = "54%";
@@ -395,21 +457,28 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = fa
           freshEl.animate(
             [
               { opacity: 0.2, transform: `translate(-50%, -50%) scale(${0.75 * sScale})` },
-              { opacity: 1, offset: 0.35, transform: `translate(-50%, -50%) scale(${1.08 * sScale})` },
-              { opacity: 0, transform: `translate(-50%, -50%) scale(${0.95 * sScale})` }
+              { opacity: 1, offset: 0.2, transform: `translate(-50%, -50%) scale(${1.08 * sScale})` },
+              { opacity: 1, offset: 0.78, transform: `translate(-50%, -50%) scale(${1.05 * sScale})` },
+              { opacity: 0, transform: `translate(-50%, -50%) scale(${0.92 * sScale})` }
             ],
-            { duration: durationMs, easing: "ease-out", fill: "forwards", composite: "replace" }
+            {
+              duration: durationMs,
+              easing: "ease-in-out",
+              fill: "forwards",
+              composite: "replace"
+            }
           );
         }
         return;
       }
 
-      // Gọi thống nhất hàm tính hướng & scaleX theo side ("a" / "b")
       const isB = side === "b";
       const dir = isB ? -1 : 1;
-      const scaleX = (flipBase ? -dir : dir) * (isCrit ? 1.25 : 1);
-      const scaleY = isCrit ? 1.25 : 1;
+      const baseScale = isCrit ? 1.25 : 1;
+      const scaleX = (flipBase ? -dir : dir) * baseScale;
+      const scaleY = baseScale;
       const startLeft = isB ? "74%" : "26%";
+      const holdLeft = isB ? "48%" : "52%";
       const endLeft = isB ? "26%" : "74%";
 
       freshEl.style.setProperty("--fx-dir", String(dir));
@@ -421,15 +490,22 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = fa
             {
               left: startLeft,
               top: "48%",
-              opacity: 0.3,
+              opacity: 0.25,
               transform: `translate(-50%, -50%) scale(${scaleX * 0.75}, ${scaleY * 0.75})`
             },
             {
-              left: isB ? "56%" : "44%",
+              left: holdLeft,
               top: "47%",
               opacity: 1,
-              offset: 0.3,
-              transform: `translate(-50%, -50%) scale(${scaleX * 1.08}, ${scaleY * 1.08})`
+              offset: 0.25,
+              transform: `translate(-50%, -50%) scale(${scaleX * 1.06}, ${scaleY * 1.06})`
+            },
+            {
+              left: holdLeft,
+              top: "47%",
+              opacity: 1,
+              offset: 0.72,
+              transform: `translate(-50%, -50%) scale(${scaleX * 1.1}, ${scaleY * 1.1})`
             },
             {
               left: endLeft,
@@ -440,7 +516,7 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = fa
           ],
           {
             duration: durationMs,
-            easing: "cubic-bezier(0.2, 0.85, 0.3, 1)",
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
             fill: "forwards",
             composite: "replace"
           }
@@ -448,7 +524,9 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = fa
       }
     };
 
-    if (typeof freshEl.decode === "function") {
+    if (freshEl.complete && freshEl.naturalWidth > 0) {
+      runFx();
+    } else if (typeof freshEl.decode === "function") {
       freshEl.decode().then(runFx).catch(runFx);
     } else {
       freshEl.onload = runFx;
@@ -498,17 +576,124 @@ function playFxOnSlot(slotKey, imgUrl, durationMs = 500, side = "a", isCrit = fa
       effectObj: attacker?.effect,
       sharedFx: window.EFFECT_ASSETS
     });
-    const hitDurationMs = isCrit ? 1200 : 950;
+    const hitDurationMs = isCrit ? 2200 : 1600;
     playFxOnSlot("target", attackImg, hitDurationMs, side, isCrit);
 
     if (healed > 0) {
       const healImg = getFighterEffectImg(attacker, "heal");
-      playFxOnSlot("self", healImg, 900, side, false);
+      playFxOnSlot("self", healImg, 1500, side, false);
     }
 
     return { dmg, healed, gainedScore, isCrit, label: atkEff.label || "" };
   }
+  const PRELOADED_IMG_MAP = new Map();
 
+function preloadSingleUrl(url) {
+  const clean = typeof url === "string" ? url.trim() : "";
+  if (!clean || clean === "..." || clean.startsWith("...") || clean.includes("${")) {
+    return null;
+  }
+  if (PRELOADED_IMG_MAP.has(clean)) {
+    return PRELOADED_IMG_MAP.get(clean);
+  }
+  const img = new Image();
+  img.decoding = "async";
+  img.src = clean;
+  if (typeof img.decode === "function") {
+    img.decode().catch(() => {});
+  }
+  PRELOADED_IMG_MAP.set(clean, img);
+  return img;
+}
+
+function preloadAllRosterAssets() {
+  const list = Array.isArray(window.CHARACTERS) ? window.CHARACTERS : [];
+  const shared = window.EFFECT_ASSETS || {};
+
+  [shared.hit, shared.crit, shared.heal].forEach(preloadSingleUrl);
+
+  list.forEach((char) => {
+    const eff = char?.effect || {};
+    [
+      char?.img,
+      char?.battleImg,
+      eff.effectImg,
+      eff.hitImg,
+      eff.critImg,
+      eff.healImg
+    ].forEach(preloadSingleUrl);
+  });
+}
+async function swapImageInstant(imgEl, nextSrc, fallbackSrc = "") {
+  if (!imgEl) return;
+  if (!nextSrc) {
+    imgEl.style.visibility = "hidden";
+    return;
+  }
+
+  imgEl.style.visibility = "";
+  if (imgEl.src === nextSrc && imgEl.complete && imgEl.naturalWidth > 0) {
+    return;
+  }
+
+  const cached = preloadSingleUrl(nextSrc);
+  try {
+    if (cached && typeof cached.decode === "function") {
+      await cached.decode();
+    }
+    imgEl.src = nextSrc;
+  } catch (_) {
+    if (fallbackSrc && fallbackSrc !== nextSrc) {
+      imgEl.src = fallbackSrc;
+    } else {
+      imgEl.src = nextSrc;
+    }
+  }
+}
+function warmupMatchNow() {
+    try {
+      const charA = typeof selectedA !== "undefined" ? selectedA : window.selectedA;
+      const charB = typeof selectedB !== "undefined" ? selectedB : window.selectedB;
+      const shared = window.EFFECT_ASSETS || {};
+
+      if (typeof applyArenaFighterImages === "function") {
+        applyArenaFighterImages();
+      }
+
+      const urls = [
+        charA?.battleImg,
+        charA?.img,
+        charB?.battleImg,
+        charB?.img,
+        charA?.effect?.effectImg,
+        charA?.effect?.hitImg,
+        charA?.effect?.critImg,
+        charA?.effect?.healImg,
+        charB?.effect?.effectImg,
+        charB?.effect?.hitImg,
+        charB?.effect?.critImg,
+        charB?.effect?.healImg,
+        shared.hit,
+        shared.crit,
+        shared.heal
+      ]
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter((u) => u && u !== "..." && !u.startsWith("...") && !u.includes("${"));
+
+      [...new Set(urls)].forEach((url) => {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = url;
+        if (typeof img.decode === "function") {
+          img.decode().catch(() => {});
+        }
+      });
+    } catch (_) {
+      // Không để lỗi preload làm gãy luồng khởi tạo của game
+    }
+  }
+  window.warmupMatchNow = warmupMatchNow;
+  setTimeout(warmupMatchNow, 150);
   window.renderPropSvg = renderPropSvg;
   window.getCharacterModelDataUrl = getCharacterModelDataUrl;
   window.getCharVisualSrc = getCharVisualSrc;
