@@ -213,7 +213,7 @@
   function ensureHUD() {
     // Đặt nút Menu ngay trong .vs-actions của ensureHUD()
 const menuLink = document.createElement("a");
-menuLink.href = "./menu.html"; // đổi thành tên file menu của bạn nếu khác
+menuLink.href = "./index.html"; // đổi thành tên file menu của bạn nếu khác
 menuLink.textContent = "🏠 Menu";
 menuLink.className = "vs-btn";
 menuLink.style.cssText =

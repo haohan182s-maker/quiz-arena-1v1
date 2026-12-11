@@ -339,7 +339,72 @@ function computeDamage(attacker, defender, comboCount) {
 
   return { finalDmg, isCrit, tag: attacker?.effects?.onHitTag || "" };
 }
+const MYTHICAL_BATTLE_STATE = {
+  a: { shield: 0, strikes: 0, rebirthUsed: false },
+  b: { shield: 0, strikes: 0, rebirthUsed: false }
+};
 
+function getMythicalKeys(char) {
+  if (!char?.id || typeof window.EquipmentSystem?.getPassives !== "function") return new Set();
+  return new Set(window.EquipmentSystem.getPassives(char.id).map((p) => p?.key).filter(Boolean));
+}
+
+function resetMythicalBattleState() {
+  ["a", "b"].forEach((side) => {
+    const char = side === "a" ? selectedA : selectedB;
+    const keys = getMythicalKeys(char);
+    const maxHp = Math.max(1, Number(char?.maxHp) || 100);
+    MYTHICAL_BATTLE_STATE[side] = {
+      shield: keys.has("aegis_ward") ? Math.round(maxHp * 0.18) : 0,
+      strikes: 0,
+      rebirthUsed: false
+    };
+  });
+}
+
+function applyMythicalDamageAndRebirth(targetSide, incomingDmg) {
+  const st = MYTHICAL_BATTLE_STATE[targetSide] || { shield: 0, strikes: 0, rebirthUsed: false };
+  const char = targetSide === "a" ? selectedA : selectedB;
+  const maxHp = Math.max(1, Number(char?.maxHp) || 100);
+  const keys = getMythicalKeys(char);
+
+  let dmgLeft = Math.max(0, Number(incomingDmg) || 0);
+  let absorbed = 0;
+  if (st.shield > 0 && dmgLeft > 0) {
+    absorbed = Math.min(st.shield, dmgLeft);
+    st.shield -= absorbed;
+    dmgLeft -= absorbed;
+  }
+
+  let curHp = targetSide === "a" ? hpA : hpB;
+  curHp = Math.max(0, curHp - dmgLeft);
+
+  let revivedAmount = 0;
+  if (keys.has("phoenix_rebirth") && !st.rebirthUsed && curHp > 0 && curHp < maxHp * 0.3) {
+    st.rebirthUsed = true;
+    revivedAmount = Math.max(1, Math.round(maxHp * 0.25));
+    curHp = Math.min(maxHp, curHp + revivedAmount);
+  }
+
+  if (targetSide === "a") hpA = curHp;
+  else hpB = curHp;
+
+  return { absorbed, revivedAmount };
+}
+
+function advanceMythicalAttackerShield(attackerSide) {
+  const st = MYTHICAL_BATTLE_STATE[attackerSide];
+  const char = attackerSide === "a" ? selectedA : selectedB;
+  if (!st || !char) return 0;
+  st.strikes += 1;
+  const keys = getMythicalKeys(char);
+  if (keys.has("aegis_ward") && st.strikes % 3 === 0) {
+    const addShield = Math.max(1, Math.round((Number(char.maxHp) || 100) * 0.18));
+    st.shield += addShield;
+    return addShield;
+  }
+  return 0;
+}
 function getCharacterModelDataUrl(char) {
   const m = CHAR_MODELS[char.id] || {
     bg1: "#1e293b",

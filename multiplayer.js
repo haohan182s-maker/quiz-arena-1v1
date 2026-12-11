@@ -1,4 +1,8 @@
 (function initMultiplayer() {
+  const GRACE_PERIOD_MS = 6000;
+  const HEARTBEAT_MS = 2000;
+  const WATCHDOG_MS = 1000;
+
   const MP_STATE = {
     active: false,
     role: null, // "host" (Phe A) | "guest" (Phe B)
@@ -6,11 +10,17 @@
     channel: null,
     client: null,
     peerConnected: false,
+    peerLastSeen: 0,
+    disconnectStartedAt: 0,
+    peerForfeited: false,
     myFighterId: null,
     peerFighterId: null,
     roundLocked: false,
     myWrongThisRound: false,
-    peerWrongThisRound: false
+    peerWrongThisRound: false,
+    heartbeatTimer: null,
+    watchdogTimer: null,
+    nextTurnTimer: null
   };
 
   function getSupabaseClient() {
@@ -38,6 +48,32 @@
     if (!el) return;
     el.textContent = msg;
     el.style.color = isError ? "#fca5a5" : "#86efac";
+  }
+
+  function clearMpTimers() {
+    if (MP_STATE.heartbeatTimer) {
+      clearInterval(MP_STATE.heartbeatTimer);
+      MP_STATE.heartbeatTimer = null;
+    }
+    if (MP_STATE.watchdogTimer) {
+      clearInterval(MP_STATE.watchdogTimer);
+      MP_STATE.watchdogTimer = null;
+    }
+    if (MP_STATE.nextTurnTimer) {
+      clearTimeout(MP_STATE.nextTurnTimer);
+      MP_STATE.nextTurnTimer = null;
+    }
+  }
+
+  function scheduleHostNextTurn(nextTurn, delayMs) {
+    if (MP_STATE.nextTurnTimer) {
+      clearTimeout(MP_STATE.nextTurnTimer);
+      MP_STATE.nextTurnTimer = null;
+    }
+    MP_STATE.nextTurnTimer = setTimeout(() => {
+      MP_STATE.nextTurnTimer = null;
+      hostStartNextQuestion(nextTurn);
+    }, delayMs);
   }
 
   function injectMultiplayerBar() {
@@ -84,7 +120,7 @@
       const code = (document.getElementById("mp-code-input").value || "").trim().toUpperCase();
       joinRoom(code);
     };
-    document.getElementById("mp-leave-btn").onclick = leaveRoom;
+    document.getElementById("mp-leave-btn").onclick = () => leaveRoom(false);
   }
 
   function updateRoomControls(inRoom) {
@@ -140,10 +176,106 @@
     });
   }
 
+  async function trackMyPresence() {
+    if (!MP_STATE.channel || !MP_STATE.active || typeof MP_STATE.channel.track !== "function") return;
+    try {
+      await MP_STATE.channel.track({
+        role: MP_STATE.role,
+        fighterId: MP_STATE.myFighterId,
+        ts: Date.now()
+      });
+    } catch (_) {}
+  }
+
+  function handlePeerDisconnected(reasonText = "Đối thủ đã mất kết nối hoặc đóng trình duyệt!") {
+    if (!MP_STATE.active || MP_STATE.peerForfeited) return;
+    if (typeof isMatchEnded !== "undefined" && isMatchEnded) return;
+
+    MP_STATE.peerForfeited = true;
+    MP_STATE.peerConnected = false;
+    MP_STATE.roundLocked = true;
+    clearMpTimers();
+
+    if (typeof stopTimer === "function") stopTimer();
+    isMatchEnded = true;
+    isLocked = true;
+    if (typeof setDisabled === "function") setDisabled(true);
+    if (typeof setHudRestartLocked === "function") setHudRestartLocked(false);
+
+    setMpStatus(reasonText, true);
+    if (logEl) logEl.textContent = `${reasonText} Bạn thắng trận!`;
+
+    if (typeof finishMatch === "function") {
+      finishMatch(
+        true,
+        "BẠN ĐÃ CHIẾN THẮNG!",
+        `${reasonText} (Phòng ${MP_STATE.roomCode})`
+      );
+    }
+  }
+
+  function syncPeerFromPresence() {
+    if (!MP_STATE.channel || !MP_STATE.active || typeof MP_STATE.channel.presenceState !== "function") {
+      return;
+    }
+    const stateMap = MP_STATE.channel.presenceState();
+    const peerRole = MP_STATE.role === "host" ? "guest" : "host";
+    let latestTs = 0;
+    let foundPeer = false;
+
+    Object.values(stateMap).forEach((entries) => {
+      if (!Array.isArray(entries)) return;
+      entries.forEach((entry) => {
+        if (entry && entry.role === peerRole) {
+          foundPeer = true;
+          const ts = Number(entry.ts) || Date.now();
+          if (ts > latestTs) latestTs = ts;
+        }
+      });
+    });
+
+    if (foundPeer) {
+      MP_STATE.peerConnected = true;
+      MP_STATE.peerLastSeen = Math.max(MP_STATE.peerLastSeen, latestTs || Date.now());
+      MP_STATE.disconnectStartedAt = 0;
+    } else if (MP_STATE.peerConnected && !MP_STATE.disconnectStartedAt) {
+      MP_STATE.disconnectStartedAt = MP_STATE.peerLastSeen || Date.now();
+    }
+  }
+
+  function startPresenceWatchdog() {
+    clearMpTimers();
+
+    MP_STATE.heartbeatTimer = setInterval(() => {
+      if (!MP_STATE.active) return;
+      trackMyPresence();
+    }, HEARTBEAT_MS);
+
+    MP_STATE.watchdogTimer = setInterval(() => {
+      if (!MP_STATE.active || MP_STATE.peerForfeited) return;
+      if (typeof isMatchEnded !== "undefined" && isMatchEnded) return;
+
+      syncPeerFromPresence();
+      const now = Date.now();
+      const lastActive = MP_STATE.disconnectStartedAt || MP_STATE.peerLastSeen;
+
+      if (!MP_STATE.peerConnected || !lastActive) return;
+
+      const elapsed = now - lastActive;
+      if (elapsed >= GRACE_PERIOD_MS) {
+        handlePeerDisconnected("Đối thủ mất kết nối quá lâu hoặc đã thoát game!");
+      } else if (elapsed >= 2000) {
+        const remainSec = Math.ceil((GRACE_PERIOD_MS - elapsed) / 1000);
+        setMpStatus(`Phòng ${MP_STATE.roomCode}: Đối thủ mất tín hiệu, chờ kết nối lại (${remainSec}s)...`, true);
+        if (logEl) logEl.textContent = `Đối thủ đang mất kết nối... Chờ ${remainSec}s trước khi xử thắng.`;
+      }
+    }, WATCHDOG_MS);
+  }
+
   async function subscribeChannel(roomCode, role) {
     const sb = getSupabaseClient();
     if (!sb) {
-      setMpStatus("Thiếu thư viện Supabase JS trong index.html!", true);
+      setMpStatus("Thiếu thư viện Supabase JS trong menu.html!", true);
       return;
     }
 
@@ -153,6 +285,9 @@
     MP_STATE.role = role;
     MP_STATE.roomCode = roomCode;
     MP_STATE.peerConnected = false;
+    MP_STATE.peerLastSeen = 0;
+    MP_STATE.disconnectStartedAt = 0;
+    MP_STATE.peerForfeited = false;
 
     const myChar =
       (typeof selectedA !== "undefined" && selectedA) ||
@@ -165,9 +300,20 @@
     MP_STATE.channel = channel;
 
     channel
+      .on("presence", { event: "sync" }, () => {
+        syncPeerFromPresence();
+      })
+      .on("presence", { event: "leave" }, () => {
+        if (!MP_STATE.active) return;
+        if (!MP_STATE.disconnectStartedAt) {
+          MP_STATE.disconnectStartedAt = Date.now();
+        }
+      })
       .on("broadcast", { event: "player_join" }, ({ payload }) => {
         if (MP_STATE.role !== "host") return;
         MP_STATE.peerConnected = true;
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
         MP_STATE.peerFighterId = payload.fighterId || "doraemon";
         const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
 
@@ -180,11 +326,13 @@
           difficulty: diff
         });
 
-        setTimeout(() => hostStartNextQuestion(0), 500);
+        scheduleHostNextTurn(0, 500);
       })
       .on("broadcast", { event: "match_start" }, ({ payload }) => {
         if (MP_STATE.role !== "guest") return;
         MP_STATE.peerConnected = true;
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
         MP_STATE.peerFighterId = payload.hostFighterId;
         if (typeof setDifficulty === "function" && payload.difficulty) {
           setDifficulty(payload.difficulty);
@@ -195,20 +343,24 @@
       })
       .on("broadcast", { event: "new_question" }, ({ payload }) => {
         if (MP_STATE.role !== "guest") return;
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
         renderSyncedQuestion(payload.question, payload.turn);
       })
       .on("broadcast", { event: "player_answer" }, ({ payload }) => {
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
         handleRemoteAnswer(payload);
       })
       .on("broadcast", { event: "player_leave" }, () => {
-        setMpStatus("Đối thủ đã rời phòng!", true);
-        if (typeof stopTimer === "function") stopTimer();
-        isLocked = true;
-        if (typeof setDisabled === "function") setDisabled(true);
+        handlePeerDisconnected("Đối thủ đã rời phòng!");
       })
-      .subscribe((status) => {
+      .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
           updateRoomControls(true);
+          await trackMyPresence();
+          startPresenceWatchdog();
+
           if (role === "host") {
             const input = document.getElementById("mp-code-input");
             if (input) input.value = roomCode;
@@ -239,15 +391,28 @@
   }
 
   async function leaveRoom(silent = false) {
+    clearMpTimers();
     if (MP_STATE.channel) {
-      if (!silent) broadcast("player_leave", {});
-      await MP_STATE.channel.unsubscribe();
+      if (!silent) {
+        try {
+          broadcast("player_leave", {});
+          if (typeof MP_STATE.channel.untrack === "function") {
+            await MP_STATE.channel.untrack();
+          }
+        } catch (_) {}
+      }
+      try {
+        await MP_STATE.channel.unsubscribe();
+      } catch (_) {}
       MP_STATE.channel = null;
     }
     MP_STATE.active = false;
     MP_STATE.role = null;
     MP_STATE.roomCode = "";
     MP_STATE.peerConnected = false;
+    MP_STATE.peerLastSeen = 0;
+    MP_STATE.disconnectStartedAt = 0;
+    MP_STATE.peerForfeited = false;
     updateRoomControls(false);
     if (!silent) {
       setMpStatus("Đã rời phòng — Quay lại chế độ Offline.");
@@ -256,7 +421,7 @@
   }
 
   function hostStartNextQuestion(nextTurn) {
-    if (!MP_STATE.active || MP_STATE.role !== "host" || isMatchEnded) return;
+    if (!MP_STATE.active || MP_STATE.role !== "host" || isMatchEnded || MP_STATE.peerForfeited) return;
     turnCount = nextTurn;
     const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
     const generator =
@@ -275,6 +440,7 @@
   }
 
   function renderSyncedQuestion(question, turn) {
+    if (isMatchEnded || MP_STATE.peerForfeited) return;
     currentQuestion = question;
     turnCount = turn;
     MP_STATE.roundLocked = false;
@@ -302,7 +468,7 @@
   }
 
   function resolveStrike(side, remainSec) {
-    if (MP_STATE.roundLocked || isMatchEnded) return;
+    if (MP_STATE.roundLocked || isMatchEnded || MP_STATE.peerForfeited) return;
     MP_STATE.roundLocked = true;
     if (typeof stopTimer === "function") stopTimer();
     isLocked = true;
@@ -357,13 +523,14 @@
 
     playAnim(isSideA ? fighterA : fighterB, isSideA ? "attack-a" : "attack-b", 260);
     setTimeout(() => {
+      if (isMatchEnded || MP_STATE.peerForfeited) return;
       playAnim(isSideA ? fighterB : fighterA, "hurt-shake", 400);
       showDamage(isSideA ? dmgBEl : dmgAEl, result.dmg, result.isCrit);
       if (typeof updateHP === "function") updateHP();
 
       if (!checkMultiplayerEnd()) {
         if (MP_STATE.role === "host") {
-          setTimeout(() => hostStartNextQuestion(turnCount + 1), 800);
+          scheduleHostNextTurn(turnCount + 1, 800);
         }
       }
     }, 150);
@@ -400,6 +567,7 @@
       checkBothWrong();
     }
   }
+
   function handleRemoteAnswer(payload) {
     if (!MP_STATE.active || MP_STATE.roundLocked) return;
     if (payload.correct) {
@@ -418,7 +586,7 @@
       const rightAns = currentQuestion?.options?.[currentQuestion?.correctIndex] ?? "";
       if (logEl) logEl.textContent = `Cả 2 đều sai! Đáp án đúng là ${rightAns}. Sang câu tiếp...`;
       if (MP_STATE.role === "host") {
-        setTimeout(() => hostStartNextQuestion(turnCount + 1), 1000);
+        scheduleHostNextTurn(turnCount + 1, 1000);
       }
     }
   }
@@ -426,6 +594,7 @@
   function checkMultiplayerEnd() {
     if (hpA > 0 && hpB > 0) return false;
     isMatchEnded = true;
+    clearMpTimers();
     if (typeof stopTimer === "function") stopTimer();
     isLocked = true;
     if (typeof setDisabled === "function") setDisabled(true);
@@ -444,54 +613,24 @@
     return true;
   }
 
-  // Hook vào timeout trong chế độ Multiplayer
   const origOnTimeout = window.onTimeout;
   window.onTimeout = function () {
     if (!MP_STATE.active) {
       if (typeof origOnTimeout === "function") return origOnTimeout.apply(this, arguments);
       return;
     }
-    if (MP_STATE.roundLocked || isMatchEnded) return;
+    if (MP_STATE.roundLocked || isMatchEnded || MP_STATE.peerForfeited) return;
     MP_STATE.roundLocked = true;
     isLocked = true;
     if (typeof setDisabled === "function") setDisabled(true);
     const rightAns = currentQuestion?.options?.[currentQuestion?.correctIndex] ?? "";
     if (logEl) logEl.textContent = `Hết giờ! Đáp án là ${rightAns}. Chuyển câu tiếp...`;
     if (MP_STATE.role === "host") {
-      setTimeout(() => hostStartNextQuestion(turnCount + 1), 900);
+      scheduleHostNextTurn(turnCount + 1, 900);
     }
   };
-function applyMultiplayerResetState() {
-    if (typeof stopTimer === "function") stopTimer();
-    isMatchEnded = false;
-    isPaused = false;
-    isLocked = true;
-    MP_STATE.roundLocked = false;
-    MP_STATE.myWrongThisRound = false;
-    MP_STATE.peerWrongThisRound = false;
 
-    currentScore = 0;
-    currentCombo = 0;
-    enemyCombo = 0;
-    maxComboInMatch = 0;
-    turnCount = 0;
-
-    if (typeof selectedA !== "undefined" && selectedA) {
-      hpA = selectedA.maxHp || 100;
-    }
-    if (typeof selectedB !== "undefined" && selectedB) {
-      hpB = selectedB.maxHp || 100;
-    }
-
-    if (typeof updateHP === "function") updateHP();
-    if (typeof setDisabled === "function") setDisabled(true);
-    if (typeof clearAllFx === "function") clearAllFx();
-    if (typeof winnerOverlay !== "undefined" && winnerOverlay) {
-      winnerOverlay.classList.add("hidden");
-    }
-  }
-
- const REMATCH_STATE = {
+  const REMATCH_STATE = {
     myVote: false,
     peerVote: false,
     cooldownUntil: 0
@@ -519,6 +658,7 @@ function applyMultiplayerResetState() {
     MP_STATE.roundLocked = false;
     MP_STATE.myWrongThisRound = false;
     MP_STATE.peerWrongThisRound = false;
+    MP_STATE.peerForfeited = false;
     REMATCH_STATE.myVote = false;
     REMATCH_STATE.peerVote = false;
 
@@ -541,7 +681,7 @@ function applyMultiplayerResetState() {
   }
 
   function triggerHostMultiplayerRestart() {
-    if (!MP_STATE.active || MP_STATE.role !== "host") return;
+    if (!MP_STATE.active || MP_STATE.role !== "host" || MP_STATE.peerForfeited) return;
     const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
     const hostId = selectedA?.id || MP_STATE.myFighterId || "nobita";
     const guestId = selectedB?.id || MP_STATE.peerFighterId || "doraemon";
@@ -556,19 +696,22 @@ function applyMultiplayerResetState() {
     });
 
     if (logEl) logEl.textContent = "Cả 2 đã đồng ý đấu lại — Bắt đầu Câu 1!";
-    setTimeout(() => hostStartNextQuestion(0), 300);
+    scheduleHostNextTurn(0, 300);
   }
 
   function requestMultiplayerRestart() {
     if (!MP_STATE.active) return;
 
-    // 1. Cấm Restart khi trận đang diễn ra
+    if (MP_STATE.peerForfeited) {
+      if (logEl) logEl.textContent = "Đối thủ đã rời/mất kết nối — Hãy tạo hoặc vào phòng mới để đấu tiếp.";
+      return;
+    }
+
     if (!isMatchEnded) {
       if (logEl) logEl.textContent = "Không thể Restart giữa trận Online! Hãy hoàn thành trận đấu.";
       return;
     }
 
-    // 2. Chống spam click liên tục (cooldown 3 giây)
     const now = Date.now();
     if (now < REMATCH_STATE.cooldownUntil) return;
     REMATCH_STATE.cooldownUntil = now + 3000;
@@ -589,7 +732,6 @@ function applyMultiplayerResetState() {
     }
   }
 
-  // Mở khóa nút Restart khi kết thúc trận Online
   const origCheckMultiplayerEnd = checkMultiplayerEnd;
   checkMultiplayerEnd = function () {
     const ended = origCheckMultiplayerEnd.apply(this, arguments);
@@ -597,7 +739,6 @@ function applyMultiplayerResetState() {
     return ended;
   };
 
-  // Khi vào trận mới -> khóa nút Restart ngay
   const origRenderSyncedQuestion = renderSyncedQuestion;
   renderSyncedQuestion = function () {
     if (!isMatchEnded) setHudRestartLocked(true);
@@ -615,7 +756,9 @@ function applyMultiplayerResetState() {
 
     MP_STATE.channel
       .on("broadcast", { event: "rematch_vote" }, () => {
-        if (!MP_STATE.active || !isMatchEnded) return;
+        if (!MP_STATE.active || !isMatchEnded || MP_STATE.peerForfeited) return;
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
         REMATCH_STATE.peerVote = true;
 
         if (REMATCH_STATE.myVote) {
@@ -626,7 +769,9 @@ function applyMultiplayerResetState() {
         }
       })
       .on("broadcast", { event: "match_restart" }, ({ payload }) => {
-        if (!MP_STATE.active) return;
+        if (!MP_STATE.active || MP_STATE.peerForfeited) return;
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
         if (typeof setDifficulty === "function" && payload?.difficulty) {
           setDifficulty(payload.difficulty);
         }
@@ -640,12 +785,21 @@ function applyMultiplayerResetState() {
       });
   };
 
-  // Mở lại nút Restart bình thường khi rời phòng về Offline
   const origLeaveRoom = leaveRoom;
-  leaveRoom = async function () {
+  leaveRoom = async function (silent = false) {
     setHudRestartLocked(false);
-    return origLeaveRoom.apply(this, arguments);
+    return origLeaveRoom.call(this, silent);
   };
+
+  window.addEventListener("pagehide", () => {
+    if (!MP_STATE.active || !MP_STATE.channel) return;
+    try {
+      broadcast("player_leave", {});
+      if (typeof MP_STATE.channel.untrack === "function") {
+        MP_STATE.channel.untrack();
+      }
+    } catch (_) {}
+  });
 
   document.addEventListener(
     "click",

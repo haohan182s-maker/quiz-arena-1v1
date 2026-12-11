@@ -3,241 +3,253 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quiz Arena 1v1</title>
-  <link rel="stylesheet" href="./style.css" />
+  <title>Quiz Battle Arena — Sảnh Chính</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100dvh;
+      background-color: #070911;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .lobby-hud {
+      position: relative;
+      width: min(94vw, 900px);
+      height: min(88dvh, 540px);
+      background:
+        radial-gradient(circle at 50% 45%, rgba(10, 14, 28, 0.25), rgba(5, 8, 18, 0.72) 85%),
+        url("./background/Menu.png") center / cover no-repeat;
+      border: 2px solid #b6893b;
+      border-radius: 10px;
+      box-shadow:
+        0 0 0 2px #1c1409,
+        0 18px 45px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Viền tối nhẹ sát mép trong khung màn hình */
+    .lobby-hud::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+    }
+
+    /* KHUNG TRUNG TÂM KIỂU KHUNG TRANH / BẢNG ĐẤU TRƯỜNG */
+    .center-hub {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 34px 46px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(16, 20, 34, 0.9) 0%, rgba(9, 12, 22, 0.95) 100%);
+      border: 2px solid #d4a349;
+      backdrop-filter: blur(10px);
+      box-shadow:
+        0 0 0 3px #1e1508,
+        0 0 0 5px rgba(212, 163, 73, 0.45),
+        inset 0 0 0 2px rgba(255, 232, 163, 0.22),
+        inset 0 0 0 6px rgba(6, 9, 18, 0.85),
+        0 20px 45px rgba(0, 0, 0, 0.85);
+      text-align: center;
+    }
+
+    /* 4 nẹp góc vàng kim sắc cạnh cho khung trung tâm */
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: #fde08d;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .corner.tl { top: -3px; left: -3px; border-width: 3px 0 0 3px; }
+    .corner.tr { top: -3px; right: -3px; border-width: 3px 3px 0 0; }
+    .corner.bl { bottom: -3px; left: -3px; border-width: 0 0 3px 3px; }
+    .corner.br { bottom: -3px; right: -3px; border-width: 0 3px 3px 0; }
+
+    .sub-tag {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      padding: 4px 14px;
+      border: 1px solid rgba(212, 163, 73, 0.4);
+      background: rgba(212, 163, 73, 0.1);
+      border-radius: 4px;
+    }
+
+    /* TIÊU ĐỀ ÁNH KIM SẮC SẢO */
+    .game-title {
+  font-size: clamp(26px, 4.3vw, 42px);
+  font-weight: 900;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  line-height: 1.12;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde047 45%, #d97706 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 #291503) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.95));
+}
+
+    .divider {
+      width: 72%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #d4a349, transparent);
+    }
+
+    .lobby-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* NÚT BẤM SẮC CẠNH, CÓ VIỀN KÉP & HIỆU ỨNG ÁNH SÁNG LƯỚT QUA */
+    .play-btn {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 195px;
+      padding: 14px 28px;
+      border-radius: 6px;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-decoration: none;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.18s ease, filter 0.18s ease, border-color 0.18s ease;
+    }
+
+    .play-btn::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.45s ease;
+    }
+
+    .play-btn:hover::after {
+      left: 160%;
+    }
+
+    /* Nút CHƠI (Chính - Vàng kim tương phản mạnh) */
+    .btn-primary {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #b45309 100%);
+      border: 1.5px solid #fef9c3;
+      color: #140c02;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+      box-shadow:
+        0 0 0 2px #291503,
+        inset 0 1px 0 rgba(255, 255, 255, 0.65),
+        0 8px 22px rgba(245, 158, 11, 0.45);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+      box-shadow:
+        0 0 0 2px #291503,
+        inset 0 1px 0 rgba(255, 255, 255, 0.8),
+        0 12px 28px rgba(253, 224, 71, 0.6);
+    }
+
+    /* Nút TRANG BỊ (Phụ - Khung tối viền vàng/thép sắc nét) */
+    .btn-secondary {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 1.5px solid #c99b49;
+      color: #fef3c7;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+      box-shadow:
+        0 0 0 2px #090d16,
+        inset 0 1px 0 rgba(255, 236, 179, 0.22),
+        0 8px 20px rgba(0, 0, 0, 0.65);
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      border-color: #fde047;
+      background: linear-gradient(180deg, #27354d 0%, #131c31 100%);
+      box-shadow:
+        0 0 0 2px #090d16,
+        0 0 16px rgba(212, 163, 73, 0.4),
+        inset 0 1px 0 rgba(255, 236, 179, 0.35);
+    }
+
+    .play-btn:active {
+      transform: scale(0.98);
+    }
+  </style>
 </head>
 <body>
-  <div class="arena battle-zone">
-    <!-- MÀN HÌNH CHỌN NHÂN VẬT CŨ (ẩn vì đã tách sang select.html) -->
-    <div id="char-select-screen" class="select-overlay" style="display: none;">
-      <div class="select-card">
-        <h2 class="select-title">CHỌN NHÂN VẬT ĐẤU</h2>
-        <p class="select-sub">Chọn đấu sĩ của bạn (Phe A) và đối thủ (Phe B)</p>
+  <main class="lobby-hud">
+    <section class="center-hub">
+      <span class="corner tl"></span>
+      <span class="corner tr"></span>
+      <span class="corner bl"></span>
+      <span class="corner br"></span>
 
-        <div class="select-columns">
-          <div class="select-group">
-            <div class="group-heading">Phe của bạn (A)</div>
-            <div id="pick-a-list" class="char-grid"></div>
-          </div>
+      <div class="sub-tag">⚔️ ĐẤU TRƯỜNG TRÍ TUỆ 1V1</div>
+      <h1 class="game-title">QUIZ BATTLE ARENA</h1>
+      <div class="divider"></div>
 
-          <div class="select-group">
-            <div class="group-heading">Đối thủ (B)</div>
-            <div id="pick-b-list" class="char-grid"></div>
-          </div>
-        </div>
-
-        <div class="select-actions">
-          <div class="difficulty-row" style="display:flex;gap:10px;justify-content:center;margin-bottom:14px;flex-wrap:wrap;">
-            <button type="button" id="diff-easy-btn" class="diff-btn active" onclick="setDifficulty('easy')">
-              🌱 Dễ (Cộng/Trừ/Nhân/Chia · x1 điểm)
-            </button>
-            <button type="button" id="diff-hard-btn" class="diff-btn" onclick="setDifficulty('hard')">
-              🔥 Khó (Phân số & Tìm x · x2 điểm)
-            </button>
-          </div>
-          <button id="start-battle-btn" type="button" class="start-btn">Vào đấu trường</button>
-        </div>
+      <div class="lobby-actions">
+        <a id="play-action" href="./select.html" class="play-btn btn-primary">▶ CHƠI</a>
+        <a id="equip-action" href="./trangbi.js" class="play-btn btn-secondary">🛡️ TRANG BỊ</a>
       </div>
-    </div>
-
-    <!-- THANH MÁU 2 ĐẤU SĨ -->
-    <div class="hud">
-      <div class="center-hud">
-        <div class="vs-badge">VS</div>
-        <div class="hud-btns">
-          <button id="pause-btn" type="button" class="mini-restart" onclick="togglePause()">⏸ Pause</button>
-          <a href="select.html" class="mini-restart" style="text-decoration:none;display:inline-flex;align-items:center;">Đổi nhân vật</a>
-          <button type="button" class="mini-restart" onclick="resetGame()">↻ Restart</button>
-        </div>
-      </div>
-
-      <div class="hp-box">
-        <div class="hp-label">Phe A — <span id="hp-a-text">100</span> HP</div>
-        <div class="hp-bar">
-          <div id="hp-a-bar" class="hp-fill fill-a" style="width: 100%;"></div>
-        </div>
-        <span id="dmg-a" class="dmg-popup dmg-left"></span>
-      </div>
-
-      <div class="vs-badge">VS</div>
-
-      <div class="hp-box hp-right">
-        <div class="hp-label">Phe B — <span id="hp-b-text">100</span> HP</div>
-        <div class="hp-bar">
-          <div id="hp-b-bar" class="hp-fill fill-b" style="width: 100%;"></div>
-        </div>
-        <span id="dmg-b" class="dmg-popup dmg-right"></span>
-      </div>
-    </div>
-
-    <!-- SÂN ĐẤU 2 NHÂN VẬT & LỚP ẢNH HIỆU ỨNG -->
-    <div class="fighters-stage">
-      <div class="fighter player-a">
-        <img id="char-a-img" class="char-img" src="" alt="Fighter A" />
-        <div class="name-tag">PHE A</div>
-      </div>
-
-      <div class="fighter player-b">
-        <img id="char-b-img" class="char-img" src="" alt="Fighter B" />
-        <div class="name-tag">PHE B</div>
-      </div>
-
-      <img id=" target-img" class="fx-layer" alt="" />
-      <img id="fx-self-img" class="fx-layer fx-layer--self" alt="" />
-    </div>
-
-    <!-- KHUNG THÔNG BÁO CHIẾN THẮNG -->
-    <div id="winner-overlay" class="winner-overlay hidden">
-      
-      <div class="winner-box">
-        <div id="winner-title" class="winner-title">KẾT THÚC TRẬN ĐẤU!</div>
-        <div id="winner-sub" class="winner-sub">Đã phân thắng bại</div>
-
-        <div id="match-stats" class="match-stats">
-          Điểm: <strong id="final-score">0</strong> · Combo cao nhất: <strong id="final-combo">x0</strong>
-        </div>
-
-        <div class="score-submit-row">
-          <input
-            id="player-name-input"
-            type="text"
-            maxlength="18"
-            placeholder="Nhập tên của bạn để lưu BXH..."
-          />
-          <button id="submit-score-btn" type="button" class="mini-restart" onclick="handleSaveScore()">
-            Lưu điểm
-          </button>
-        </div>
-        <div id="score-status" class="score-status"></div>
-
-        <div class="lb-panel">
-          <div class="lb-header">
-            <span>🏆 BẢNG XẾP HẠNG ONLINE</span>
-            <button type="button" onclick="window.refreshWinnerLeaderboard?.()">↻ Tải lại</button>
-          </div>
-          <div id="winner-leaderboard-box" class="lb-body"></div>
-        </div>
-
-        <div class="winner-actions">
-          <a href="select.html" id="reselect-btn" class="restart-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Chọn nhân vật lại</a>
-          <button id="restart-btn" type="button" class="mini-restart" onclick="resetGame()">Đấu lại cặp này</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- KHUNG CÂU HỎI -->
-    <div class="quiz-panel">
-      <div class="timer-wrap">
-        <div class="timer-meta">
-          <span>Thời gian</span>
-          <span id="timer-text">5.0s</span>
-        </div>
-        <div class="timer-bar">
-          <div id="timer-fill" class="timer-fill" style="width: 100%;"></div>
-        </div>
-      </div>
-      <div id="question-text" class="question-text">Đang tải câu hỏi...</div>
-      <div id="answers-box" class="answers-box"></div>
-      <div id="status-log" class="status-log">Chọn đáp án để ra đòn!</div>
-    </div>
-
-    <!-- NỀN TRANG TRÍ -->
-    <div class="sun"></div>
-    <div class="pillars">
-      <div class="pillar"></div>
-      <div class="pillar"></div>
-      <div class="pillar"></div>
-      <div class="pillar"></div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script src="./characters.js"></script>
   <script src="./trangbi.js"></script>
-<script src="./equip-drop.js"></script>
-<script src="./equip-hud.js"></script>
-  <script src="./quiz-generator.js"></script>
-  <script src="./battle-engine.js"></script>
-  <script src="./audio-manager.js"></script>
-  <script src="./fx-renderer.js"></script>
+  <script src="./equip-drop.js"></script>
+  <script src="./equip-hud.js"></script>
+  <script src="./selected.js"></script>
   <script>
-    (function prepareArenaData() {
-      const selectScreen = document.getElementById("char-select-screen");
-      if (selectScreen) selectScreen.style.display = "none";
-
-      try {
-        const savedPick = JSON.parse(localStorage.getItem("quiz_battle_pick_v1") || "null");
-        const savedGacha = JSON.parse(localStorage.getItem("quiz_battle_gacha_v1") || "null");
-        const stars = savedGacha && savedGacha.stars ? savedGacha.stars : {};
-
-        if (Array.isArray(window.CHARACTERS)) {
-          window.CHARACTERS.forEach((c) => {
-            const star = stars[c.id] || 0;
-            if (star > 0) {
-              if (!c._baseMaxHp) c._baseMaxHp = c.maxHp;
-              if (!c._baseAtk) c._baseAtk = c.atk;
-              const mult = 1 + star * 0.08;
-              c.maxHp = c._baseMaxHp === 1 ? 1 : Math.round(c._baseMaxHp * mult);
-              c.atk = Math.round(c._baseAtk * mult);
-            }
-          });
-
-          if (savedPick) {
-            const a = window.CHARACTERS.find((c) => c.id === savedPick.aId);
-            const b = window.CHARACTERS.find((c) => c.id === savedPick.bId);
-            if (a) window.selectedA = a;
-            if (b) window.selectedB = b;
-            if (savedPick.difficulty) {
-              window.currentDifficulty = savedPick.difficulty;
-              window.difficulty = savedPick.difficulty;
-            }
-          }
-        }
-      } catch (_) {}
-    })();
-  </script>
-  <script src="./script.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./multiplayer.js"></script>
-  <script>
-    (function startArenaAfterScriptLoaded() {
-      function boot() {
-        const a = window.selectedA || (window.CHARACTERS && window.CHARACTERS[0]);
-        const b = window.selectedB || (window.CHARACTERS && window.CHARACTERS[1]);
-
-        const imgA = document.getElementById("char-a-img");
-        const imgB = document.getElementById("char-b-img");
-        if (imgA && a) imgA.src = a.battleImg || a.img;
-        if (imgB && b) imgB.src = b.battleImg || b.img;
-
-        const hpAText = document.getElementById("hp-a-text");
-        const hpBText = document.getElementById("hp-b-text");
-        if (hpAText && a) hpAText.textContent = a.maxHp;
-        if (hpBText && b) hpBText.textContent = b.maxHp;
-
-        if (typeof window.setDifficulty === "function" && window.currentDifficulty) {
-          window.setDifficulty(window.currentDifficulty);
-        }
-
-        const qEl = document.getElementById("question-text");
-        if (qEl && qEl.textContent.includes("Đang tải câu hỏi...")) {
-          if (typeof window.safeEnterBattle === "function") {
-            window.safeEnterBattle();
-          } else if (typeof window.startBattle === "function") {
-            window.startBattle();
-          } else if (typeof window.resetGame === "function") {
-            window.resetGame();
-          } else if (typeof window.renderQuestion === "function") {
-            window.renderQuestion();
-          }
-        }
+    document.getElementById("play-action")?.addEventListener("click", (e) => {
+      if (typeof window.goToSelect === "function") {
+        e.preventDefault();
+        window.goToSelect();
+      } else if (typeof window.openCharacterSelect === "function") {
+        e.preventDefault();
+        window.openCharacterSelect();
       }
+    });
 
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 50));
-      } else {
-        setTimeout(boot, 50);
+    document.getElementById("equip-action")?.addEventListener("click", (e) => {
+      if (typeof window.openEquipmentModal === "function") {
+        e.preventDefault();
+        window.openEquipmentModal();
       }
-    })();
+    });
   </script>
 </body>
 </html>

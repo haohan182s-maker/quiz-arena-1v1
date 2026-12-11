@@ -32,6 +32,15 @@ window.EQUIPMENT_RARITIES = {
   }
 };
 
+window.EQUIPMENT_RARITY_ORDER = ["common", "uncommon", "epic", "legendary", "mythical"];
+
+window.EQUIPMENT_SLOT_LABELS = {
+  armor: "Giáp",
+  boots: "Giày",
+  accessory: "Phụ kiện",
+  relic: "Thánh vật"
+};
+
 window.EQUIPMENT_LIST = [
   // ================= COMMON =================
   {
@@ -184,7 +193,12 @@ window.EQUIPMENT_LIST = [
     rarity: "mythical",
     img: "./trangbi/1my.png",
     stats: { atk: 36, critMult: 0.35, bonusTimeSec: 1.0 },
-    desc: "+36 ATK, +0.35x Crit, +1.0s Thời gian"
+    desc: "+36 ATK, +0.35x Crit, +1.0s Thời gian",
+    passive: {
+      key: "cosmos_overdrive",
+      name: "Khai Thiên Trảm",
+      desc: "Khi ra đòn chí mạng, gây thêm 15% sát thương chuẩn dựa trên ATK hiện tại."
+    }
   },
   {
     id: "my-phoenix-2",
@@ -193,7 +207,12 @@ window.EQUIPMENT_LIST = [
     rarity: "mythical",
     img: "./trangbi/2my.png",
     stats: { atk: 34, maxHp: 160, critMult: 0.32 },
-    desc: "+34 ATK, +160 HP, +0.32x Crit"
+    desc: "+34 ATK, +160 HP, +0.32x Crit",
+    passive: {
+      key: "phoenix_rebirth",
+      name: "Niết Bàn Tái Sinh",
+      desc: "Mỗi trận tự hồi 25% HP tối đa 1 lần khi HP tụt xuống dưới 30%."
+    }
   },
   {
     id: "my-armor-3",
@@ -202,7 +221,12 @@ window.EQUIPMENT_LIST = [
     rarity: "mythical",
     img: "./trangbi/3my.png",
     stats: { maxHp: 220, atk: 24, damageReduction: 0.12 },
-    desc: "+220 HP, +24 ATK, +12% Giảm sát thương"
+    desc: "+220 HP, +24 ATK, +12% Giảm sát thương",
+    passive: {
+      key: "aegis_ward",
+      name: "Thiên Giới Hộ Thể",
+      desc: "Khi bắt đầu trận hoặc mỗi 3 câu trả lời đúng, nhận khiên chắn 18% HP tối đa."
+    }
   },
   {
     id: "my-crest-4",
@@ -211,7 +235,12 @@ window.EQUIPMENT_LIST = [
     rarity: "mythical",
     img: "./trangbi/4my.png",
     stats: { atk: 40, maxHp: 130, critMult: 0.38 },
-    desc: "+40 ATK, +130 HP, +0.38x Crit"
+    desc: "+40 ATK, +130 HP, +0.38x Crit",
+    passive: {
+      key: "solar_blessing",
+      name: "Thái Dương Thiêu Đốt",
+      desc: "Trả lời đúng nhanh (còn trên 60% thời gian) cộng thêm 20% điểm và +12% sát thương đòn đánh."
+    }
   },
   {
     id: "my-boots-5",
@@ -220,6 +249,11 @@ window.EQUIPMENT_LIST = [
     rarity: "mythical",
     img: "./trangbi/5my.png",
     stats: { atk: 32, maxHp: 150, bonusTimeSec: 0.75, critMult: 0.25 },
-    desc: "+32 ATK, +150 HP, +0.75s Thời gian, +0.25x Crit"
+    desc: "+32 ATK, +150 HP, +0.75s Thời gian, +0.25x Crit",
+    passive: {
+      key: "thunder_step",
+      name: "Lôi Đình Bộ Pháp",
+      desc: "Mỗi 2 đòn đánh liên tiếp gây thêm 1 đòn sét giật 12% HP tối đa của đối thủ."
+    }
   }
 ];
