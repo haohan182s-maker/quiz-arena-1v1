@@ -1,22 +1,23 @@
 (function () {
   const GACHA_KEY = "quiz_battle_gacha_v1";
   const PULL_COST = 100;
+  const STORY_URL = "./story-mode.html";
   const RARITY_WEIGHTS = {
-  R: 55,
-  SR: 18,
-  SSR: 2,
-  LIMITED: 25
-};
+    R: 55,
+    SR: 18,
+    SSR: 2,
+    LIMITED: 25
+  };
 
-function inferRarity(char) {
-  const raw = String(char?.rarity || "").trim().toUpperCase();
-  if (raw === "LIMITED" || RARITY_WEIGHTS[raw]) return raw;
-  const power = (Number(char?.atk) || 0) * 4 + (Number(char?.maxHp) || 0);
-  if (power >= 480) return "LIMITED";
-  if (power >= 440) return "SSR";
-  if (power >= 370) return "SR";
-  return "R";
-}
+  function inferRarity(char) {
+    const raw = String(char?.rarity || "").trim().toUpperCase();
+    if (raw === "LIMITED" || RARITY_WEIGHTS[raw]) return raw;
+    const power = (Number(char?.atk) || 0) * 4 + (Number(char?.maxHp) || 0);
+    if (power >= 480) return "LIMITED";
+    if (power >= 440) return "SSR";
+    if (power >= 370) return "SR";
+    return "R";
+  }
 
   const isReady = (c) =>
     Boolean(c?.id) &&
@@ -116,6 +117,23 @@ function inferRarity(char) {
     return { ok: true, picked: { ...picked, rarity }, isNew, star: state.stars[picked.id] || 0 };
   }
 
+  function ensureStoryButton() {
+    if (document.getElementById("btn-story-mode")) return;
+    const host = document.querySelector(".controls") || document.querySelector(".topbar");
+    if (!host) return;
+
+    const link = document.createElement("a");
+    link.id = "btn-story-mode";
+    link.href = STORY_URL;
+    link.className = "btn-slot btn-story";
+    link.textContent = "📖 Story";
+    link.style.textDecoration = "none";
+    link.style.display = "inline-flex";
+    link.style.alignItems = "center";
+    link.addEventListener("click", () => save());
+    host.appendChild(link);
+  }
+
   window.GachaSystem = {
     pull: pullGacha,
     rewardMatch(won, score = 0) {
@@ -125,7 +143,11 @@ function inferRarity(char) {
       save();
       return gained;
     },
-    getState: () => state
+    getState: () => state,
+    goStory: () => {
+      save();
+      window.location.href = STORY_URL;
+    }
   };
 
   window.GachaReset = (keepStarters = false) => {
@@ -141,5 +163,8 @@ function inferRarity(char) {
     location.reload();
   };
 
-  document.addEventListener("DOMContentLoaded", applyStats);
+  document.addEventListener("DOMContentLoaded", () => {
+    applyStats();
+    ensureStoryButton();
+  });
 })();
