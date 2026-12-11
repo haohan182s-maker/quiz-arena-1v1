@@ -77,7 +77,18 @@
     window.CHARACTERS.push(c);
   });
 }
-
+window.UnlockAllCharacters = () => {
+  const allIds = (window.CHARACTERS || []).map((c) => c.id).filter(Boolean);
+  const current = window.GachaSystem?.getState?.() || { coins: 250, tickets: 2, unlocked: [], stars: {} };
+  current.unlocked = Array.from(new Set([...(current.unlocked || []), ...allIds]));
+  allIds.forEach((id) => {
+    if (typeof current.stars[id] !== "number") current.stars[id] = 0;
+  });
+  try {
+    localStorage.setItem(GACHA_KEY, JSON.stringify(current));
+  } catch (_) {}
+  location.reload();
+};
   function pickWeighted(items, getW) {
     const total = items.reduce((s, x) => s + Math.max(0, getW(x)), 0);
     if (total <= 0) return items[items.length - 1] || null;

@@ -610,7 +610,68 @@ function sortByRarityOrder(list) {
       if (s.includes("${")) return false;
       return true;
     }
+(function enableMobileUnlockAll() {
+  const GACHA_KEY = "quiz_battle_gacha_v1";
 
+  function unlockAllCharactersNow() {
+    const list = Array.isArray(window.CHAR_ROSTER_VIEW) && window.CHAR_ROSTER_VIEW.length
+      ? window.CHAR_ROSTER_VIEW
+      : Array.isArray(window.CHARACTERS)
+        ? window.CHARACTERS
+        : [];
+    if (!list.length) return;
+
+    const allIds = list.map((c) => c.id).filter(Boolean);
+    let current = { coins: 250, tickets: 2, unlocked: [], stars: {} };
+    try {
+      const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        current = {
+          coins: typeof raw.coins === "number" ? raw.coins : 250,
+          tickets: typeof raw.tickets === "number" ? raw.tickets : 2,
+          unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [],
+          stars: raw.stars && typeof raw.stars === "object" ? raw.stars : {}
+        };
+      }
+    } catch (_) {}
+
+    current.unlocked = Array.from(new Set([...current.unlocked, ...allIds]));
+    allIds.forEach((id) => {
+      if (typeof current.stars[id] !== "number") current.stars[id] = 0;
+    });
+
+    try {
+      localStorage.setItem(GACHA_KEY, JSON.stringify(current));
+    } catch (_) {}
+
+    location.reload();
+  }
+
+  window.UnlockAllMobileCharacters = unlockAllCharactersNow;
+
+  // Tự mở khóa nếu mở link có ?unlockAll=1 trên điện thoại
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("unlockAll") === "1") {
+    unlockAllCharactersNow();
+    return;
+  }
+
+  // Gắn nút bấm trên thanh .controls của select.html
+  const controls = document.querySelector(".controls");
+  if (controls && !document.getElementById("btn-mobile-unlock-all")) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "btn-mobile-unlock-all";
+    btn.className = "btn-slot";
+    btn.textContent = "🔓 Mở full tướng";
+    btn.addEventListener("click", () => {
+      if (confirm("Mở khóa toàn bộ nhân vật trong Gacha cho thiết bị này?")) {
+        unlockAllCharactersNow();
+      }
+    });
+    controls.appendChild(btn);
+  }
+})();
     function isCharacterReady(char) {
       if (!char || !char.id) return false;
       return isValidAssetUrl(char.img) && isValidAssetUrl(char.battleImg);
