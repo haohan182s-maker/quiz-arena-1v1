@@ -205,6 +205,52 @@ window.CHARACTERS = [
       damageReduction: 0.15,
       bonusTimeSec: 0.5
     }
+  },
+  {
+    id: "win",
+    name: "Win",
+    shortName: "Win",
+    rarity: "LIMITED",
+    img: "./icon/Win.png",
+    battleImg: "./nhanvat/Win.png",
+    maxHp: 290,
+    atk: 35,
+    counterAtk: 21,
+    effect: {
+      label: "Bão tốc chiến thắng",
+      effectImg: "./aeffect/WinNormal.png",
+      critImg: "./aeffect/WinCrit.png",
+      scoreMult: 1.12,
+      healEveryCombo: 3,
+      healAmount: 30,
+      critEveryCombo: 2,
+      critMult: 1.7,
+      damageReduction: 0.14,
+      bonusTimeSec: 0.5
+    }
+  },
+  {
+    id: "luc",
+    name: "Lực",
+    shortName: "Lực",
+    rarity: "LIMITED",
+    img: "./icon/Luc.png",
+    battleImg: "./nhanvat/Luc.png",
+    maxHp: 380,
+    atk: 38,
+    counterAtk: 28,
+    effect: {
+      label: "Cương lực áp đảo",
+      effectImg: "./aeffect/LucNormal.png",
+      critImg: "./aeffect/LucCrit.png",
+      scoreMult: 1.15,
+      healEveryCombo: 3,
+      healAmount: 45,
+      critEveryCombo: 2,
+      critMult: 1.75,
+      damageReduction: 0.2,
+      bonusTimeSec: 0
+    }
   }
 ];
 
