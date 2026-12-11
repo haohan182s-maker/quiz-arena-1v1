@@ -2,6 +2,8 @@
   const GRACE_PERIOD_MS = 6000;
   const HEARTBEAT_MS = 2000;
   const WATCHDOG_MS = 1000;
+  const MAX_EQUIP_SLOTS = 3;
+  const EQUIP_STORAGE_KEY = "quiz_battle_equipped_v1";
 
   const MP_STATE = {
     active: false,
@@ -15,12 +17,19 @@
     peerForfeited: false,
     myFighterId: null,
     peerFighterId: null,
+    myEquippedIds: [],
+    peerEquippedIds: [],
     roundLocked: false,
     myWrongThisRound: false,
     peerWrongThisRound: false,
     heartbeatTimer: null,
     watchdogTimer: null,
     nextTurnTimer: null
+  };
+
+  const MP_MYTHICAL_STATE = {
+    a: { shield: 0, strikes: 0, rebirthUsed: false },
+    b: { shield: 0, strikes: 0, rebirthUsed: false }
   };
 
   function getSupabaseClient() {
@@ -32,6 +41,164 @@
     }
     MP_STATE.client = window.supabase.createClient(url, key);
     return MP_STATE.client;
+  }
+
+  function sanitizeEquipIds(rawIds) {
+    const catalog = Array.isArray(window.EQUIPMENT_LIST) ? window.EQUIPMENT_LIST : [];
+    const validIds = new Set(catalog.map((eq) => eq && eq.id).filter(Boolean));
+    const clean = [];
+    const seen = new Set();
+
+    for (const id of Array.isArray(rawIds) ? rawIds : []) {
+      if (clean.length >= MAX_EQUIP_SLOTS) break;
+      if (!id || seen.has(id) || (validIds.size > 0 && !validIds.has(id))) continue;
+      seen.add(id);
+      clean.push(id);
+    }
+    return clean;
+  }
+
+  function getLocalEquippedIdsForChar(charId) {
+    if (!charId) return [];
+    if (typeof window.EquipmentSystem?.getEquipped === "function") {
+      return sanitizeEquipIds(
+        window.EquipmentSystem.getEquipped(charId).map((eq) => eq?.id)
+      );
+    }
+    try {
+      const map = JSON.parse(localStorage.getItem(EQUIP_STORAGE_KEY) || "{}");
+      return sanitizeEquipIds(map?.[charId]);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function buildMpFighter(baseChar, equippedIds = []) {
+    if (!baseChar) return null;
+    const catalog = Array.isArray(window.EQUIPMENT_LIST) ? window.EQUIPMENT_LIST : [];
+    const byId = new Map(catalog.map((eq) => [eq.id, eq]));
+
+    const cleanIds = sanitizeEquipIds(equippedIds).filter((id) => byId.has(id));
+    const equippedItems = cleanIds.map((id) => byId.get(id));
+
+    let addHp = 0;
+    let addAtk = 0;
+    let addCritMult = 0;
+    let addDmgRed = 0;
+    let addBonusTime = 0;
+    const passives = [];
+
+    equippedItems.forEach((eq) => {
+      const st = eq.stats || {};
+      addHp += Number(st.maxHp) || 0;
+      addAtk += Number(st.atk) || 0;
+      addCritMult += Number(st.critMult) || 0;
+      addDmgRed += Number(st.damageReduction) || 0;
+      addBonusTime += Number(st.bonusTimeSec) || 0;
+
+      if (String(eq.rarity || "").toLowerCase() === "mythical" && eq.passive) {
+        passives.push({
+          itemId: eq.id,
+          itemName: eq.name,
+          ...eq.passive
+        });
+      }
+    });
+
+    const baseMaxHp = Number(baseChar.maxHp) || 100;
+    const baseAtk = Number(baseChar.atk) || 20;
+    const baseEff = baseChar.effect || {};
+
+    const finalCritMult = Number(((Number(baseEff.critMult) || 1.5) + addCritMult).toFixed(2));
+    const finalDmgRed = Math.min(
+      0.8,
+      Number(((Number(baseEff.damageReduction) || 0) + addDmgRed).toFixed(3))
+    );
+    const finalBonusTime = Number(((Number(baseEff.bonusTimeSec) || 0) + addBonusTime).toFixed(2));
+
+    return {
+      ...baseChar,
+      maxHp: baseMaxHp === 1 ? 1 : Math.max(1, baseMaxHp + addHp),
+      atk: Math.max(1, baseAtk + addAtk),
+      equippedIds: cleanIds,
+      equippedItems,
+      passives,
+      effect: {
+        ...baseEff,
+        critMult: finalCritMult,
+        damageReduction: finalDmgRed,
+        bonusTimeSec: finalBonusTime
+      }
+    };
+  }
+
+  function getSideMythicalKeys(side) {
+    const fighter = side === "a" ? selectedA : selectedB;
+    const list = Array.isArray(fighter?.passives)
+      ? fighter.passives
+      : fighter?.id && typeof window.EquipmentSystem?.getPassives === "function"
+      ? window.EquipmentSystem.getPassives(fighter.id)
+      : [];
+    return new Set(list.map((p) => p?.key).filter(Boolean));
+  }
+
+  function resetMpMythicalState() {
+    ["a", "b"].forEach((side) => {
+      const fighter = side === "a" ? selectedA : selectedB;
+      const keys = getSideMythicalKeys(side);
+      const maxHp = Math.max(1, Number(fighter?.maxHp) || 100);
+      MP_MYTHICAL_STATE[side] = {
+        shield: keys.has("aegis_ward") ? Math.round(maxHp * 0.18) : 0,
+        strikes: 0,
+        rebirthUsed: false
+      };
+    });
+  }
+
+  function applyMpMythicalDefenseAndRebirth(targetSide, incomingDmg) {
+    const st = MP_MYTHICAL_STATE[targetSide] || { shield: 0, strikes: 0, rebirthUsed: false };
+    const fighter = targetSide === "a" ? selectedA : selectedB;
+    const maxHp = Math.max(1, Number(fighter?.maxHp) || 100);
+    const keys = getSideMythicalKeys(targetSide);
+
+    let dmgLeft = Math.max(0, Number(incomingDmg) || 0);
+    let absorbed = 0;
+
+    if (st.shield > 0 && dmgLeft > 0) {
+      absorbed = Math.min(st.shield, dmgLeft);
+      st.shield -= absorbed;
+      dmgLeft -= absorbed;
+    }
+
+    let curHp = targetSide === "a" ? hpA : hpB;
+    curHp = Math.max(0, curHp - dmgLeft);
+
+    let revivedAmount = 0;
+    if (keys.has("phoenix_rebirth") && !st.rebirthUsed && curHp > 0 && curHp < maxHp * 0.3) {
+      st.rebirthUsed = true;
+      revivedAmount = Math.max(1, Math.round(maxHp * 0.25));
+      curHp = Math.min(maxHp, curHp + revivedAmount);
+    }
+
+    if (targetSide === "a") hpA = curHp;
+    else hpB = curHp;
+
+    return { absorbed, revivedAmount, actualHpLost: dmgLeft };
+  }
+
+  function advanceMpMythicalAttackerShield(attackerSide) {
+    const st = MP_MYTHICAL_STATE[attackerSide];
+    const fighter = attackerSide === "a" ? selectedA : selectedB;
+    if (!st || !fighter) return 0;
+
+    st.strikes += 1;
+    const keys = getSideMythicalKeys(attackerSide);
+    if (keys.has("aegis_ward") && st.strikes % 3 === 0) {
+      const addShield = Math.max(1, Math.round((Number(fighter.maxHp) || 100) * 0.18));
+      st.shield += addShield;
+      return addShield;
+    }
+    return 0;
   }
 
   function generateRoomCode() {
@@ -134,10 +301,13 @@
     if (leaveBtn) leaveBtn.classList.toggle("hidden", !inRoom);
   }
 
-  function applySideFighters(hostCharId, guestCharId) {
+  function applySideFighters(hostCharId, guestCharId, hostEquipIds = [], guestEquipIds = []) {
     const pool = Array.isArray(window.CHARACTERS) ? window.CHARACTERS : [];
-    const charA = pool.find((c) => c.id === hostCharId) || pool[0];
-    const charB = pool.find((c) => c.id === guestCharId) || pool[1] || pool[0];
+    const rawA = pool.find((c) => c.id === hostCharId) || pool[0];
+    const rawB = pool.find((c) => c.id === guestCharId) || pool[1] || pool[0];
+
+    const charA = buildMpFighter(rawA, hostEquipIds);
+    const charB = buildMpFighter(rawB, guestEquipIds);
 
     if (charA) {
       selectedA = charA;
@@ -155,11 +325,20 @@
 
     const tagA = document.querySelector(".player-a .name-tag");
     const tagB = document.querySelector(".player-b .name-tag");
-    if (tagA && charA) tagA.textContent = `${charA.shortName.toUpperCase()} (P1)`;
-    if (tagB && charB) tagB.textContent = `${charB.shortName.toUpperCase()} (P2)`;
+    const eqCountA = charA?.equippedIds?.length || 0;
+    const eqCountB = charB?.equippedIds?.length || 0;
+
+    if (tagA && charA) {
+      tagA.textContent = `${charA.shortName.toUpperCase()} (P1${eqCountA ? ` • ${eqCountA} TB` : ""})`;
+    }
+    if (tagB && charB) {
+      tagB.textContent = `${charB.shortName.toUpperCase()} (P2${eqCountB ? ` • ${eqCountB} TB` : ""})`;
+    }
 
     hpA = (charA && charA.maxHp) || 100;
     hpB = (charB && charB.maxHp) || 100;
+    resetMpMythicalState();
+
     if (typeof updateHP === "function") updateHP();
     if (typeof preloadFighterEffects === "function") {
       if (charA) preloadFighterEffects(charA);
@@ -182,6 +361,7 @@
       await MP_STATE.channel.track({
         role: MP_STATE.role,
         fighterId: MP_STATE.myFighterId,
+        equippedIds: MP_STATE.myEquippedIds,
         ts: Date.now()
       });
     } catch (_) {}
@@ -272,10 +452,125 @@
     }, WATCHDOG_MS);
   }
 
+  const REMATCH_STATE = {
+    myVote: false,
+    peerVote: false,
+    cooldownUntil: 0
+  };
+
+  function setHudRestartLocked(locked) {
+    document.querySelectorAll("button").forEach((btn) => {
+      const label = (btn.textContent || "").trim().toLowerCase();
+      if (label.includes("restart")) {
+        btn.disabled = locked;
+        btn.style.opacity = locked ? "0.45" : "1";
+        btn.style.cursor = locked ? "not-allowed" : "pointer";
+        btn.title = locked
+          ? "Không thể Restart giữa trận Online (chỉ dùng được khi hết trận)"
+          : "Đấu lại trận mới";
+      }
+    });
+  }
+
+  function applyMultiplayerResetState() {
+    if (typeof stopTimer === "function") stopTimer();
+    isMatchEnded = false;
+    isPaused = false;
+    isLocked = true;
+    MP_STATE.roundLocked = false;
+    MP_STATE.myWrongThisRound = false;
+    MP_STATE.peerWrongThisRound = false;
+    MP_STATE.peerForfeited = false;
+    REMATCH_STATE.myVote = false;
+    REMATCH_STATE.peerVote = false;
+
+    currentScore = 0;
+    currentCombo = 0;
+    enemyCombo = 0;
+    maxComboInMatch = 0;
+    turnCount = 0;
+
+    if (typeof selectedA !== "undefined" && selectedA) hpA = selectedA.maxHp || 100;
+    if (typeof selectedB !== "undefined" && selectedB) hpB = selectedB.maxHp || 100;
+    resetMpMythicalState();
+
+    if (typeof updateHP === "function") updateHP();
+    if (typeof setDisabled === "function") setDisabled(true);
+    if (typeof clearAllFx === "function") clearAllFx();
+    if (typeof winnerOverlay !== "undefined" && winnerOverlay) {
+      winnerOverlay.classList.add("hidden");
+    }
+    setHudRestartLocked(true);
+  }
+
+  function triggerHostMultiplayerRestart() {
+    if (!MP_STATE.active || MP_STATE.role !== "host" || MP_STATE.peerForfeited) return;
+    const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
+    const hostId = selectedA?.id || MP_STATE.myFighterId || "nobita";
+    const guestId = selectedB?.id || MP_STATE.peerFighterId || "doraemon";
+    const hostEquipIds = getLocalEquippedIdsForChar(hostId);
+    const guestEquipIds = sanitizeEquipIds(MP_STATE.peerEquippedIds);
+
+    MP_STATE.myEquippedIds = hostEquipIds;
+
+    applySideFighters(hostId, guestId, hostEquipIds, guestEquipIds);
+    applyMultiplayerResetState();
+
+    broadcast("match_restart", {
+      hostFighterId: hostId,
+      guestFighterId: guestId,
+      hostEquippedIds: hostEquipIds,
+      guestEquippedIds: guestEquipIds,
+      difficulty: diff
+    });
+
+    if (logEl) logEl.textContent = "Cả 2 đã đồng ý đấu lại — Bắt đầu Câu 1!";
+    scheduleHostNextTurn(0, 300);
+  }
+
+  function requestMultiplayerRestart() {
+    if (!MP_STATE.active) return;
+
+    if (MP_STATE.peerForfeited) {
+      if (logEl) logEl.textContent = "Đối thủ đã rời/mất kết nối — Hãy tạo hoặc vào phòng mới để đấu tiếp.";
+      return;
+    }
+
+    if (!isMatchEnded) {
+      if (logEl) logEl.textContent = "Không thể Restart giữa trận Online! Hãy hoàn thành trận đấu.";
+      return;
+    }
+
+    const now = Date.now();
+    if (now < REMATCH_STATE.cooldownUntil) return;
+    REMATCH_STATE.cooldownUntil = now + 3000;
+
+    if (REMATCH_STATE.myVote) {
+      if (logEl) logEl.textContent = "Đã gửi lời mời đấu lại — Đang chờ đối thủ đồng ý...";
+      return;
+    }
+
+    REMATCH_STATE.myVote = true;
+    const latestEquipIds = getLocalEquippedIdsForChar(MP_STATE.myFighterId);
+    MP_STATE.myEquippedIds = latestEquipIds;
+
+    broadcast("rematch_vote", {
+      side: MP_STATE.role === "host" ? "a" : "b",
+      equippedIds: latestEquipIds
+    });
+
+    if (REMATCH_STATE.peerVote) {
+      if (MP_STATE.role === "host") triggerHostMultiplayerRestart();
+    } else {
+      if (logEl) logEl.textContent = "Đã gửi yêu cầu đấu lại — Chờ đối thủ xác nhận!";
+      setMpStatus(`Phòng ${MP_STATE.roomCode}: Đang chờ đối thủ đồng ý đấu lại...`);
+    }
+  }
+
   async function subscribeChannel(roomCode, role) {
     const sb = getSupabaseClient();
     if (!sb) {
-      setMpStatus("Thiếu thư viện Supabase JS trong menu.html!", true);
+      setMpStatus("Thiếu thư viện Supabase JS trong trang đấu trường!", true);
       return;
     }
 
@@ -288,11 +583,15 @@
     MP_STATE.peerLastSeen = 0;
     MP_STATE.disconnectStartedAt = 0;
     MP_STATE.peerForfeited = false;
+    REMATCH_STATE.myVote = false;
+    REMATCH_STATE.peerVote = false;
 
     const myChar =
       (typeof selectedA !== "undefined" && selectedA) ||
       (Array.isArray(window.CHARACTERS) && window.CHARACTERS[0]);
     MP_STATE.myFighterId = myChar ? myChar.id : "nobita";
+    MP_STATE.myEquippedIds = getLocalEquippedIdsForChar(MP_STATE.myFighterId);
+    MP_STATE.peerEquippedIds = [];
 
     const channel = sb.channel(`quiz_arena_room_${roomCode}`, {
       config: { broadcast: { self: false } }
@@ -314,15 +613,25 @@
         MP_STATE.peerConnected = true;
         MP_STATE.peerLastSeen = Date.now();
         MP_STATE.disconnectStartedAt = 0;
-        MP_STATE.peerFighterId = payload.fighterId || "doraemon";
+        MP_STATE.peerFighterId = payload?.fighterId || "doraemon";
+        MP_STATE.peerEquippedIds = sanitizeEquipIds(payload?.equippedIds);
+        MP_STATE.myEquippedIds = getLocalEquippedIdsForChar(MP_STATE.myFighterId);
+
         const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
 
-        applySideFighters(MP_STATE.myFighterId, MP_STATE.peerFighterId);
+        applySideFighters(
+          MP_STATE.myFighterId,
+          MP_STATE.peerFighterId,
+          MP_STATE.myEquippedIds,
+          MP_STATE.peerEquippedIds
+        );
         setMpStatus(`Phòng ${roomCode}: Đã ghép trận với ${selectedB.shortName}!`);
 
         broadcast("match_start", {
           hostFighterId: MP_STATE.myFighterId,
           guestFighterId: MP_STATE.peerFighterId,
+          hostEquippedIds: MP_STATE.myEquippedIds,
+          guestEquippedIds: MP_STATE.peerEquippedIds,
           difficulty: diff
         });
 
@@ -333,11 +642,19 @@
         MP_STATE.peerConnected = true;
         MP_STATE.peerLastSeen = Date.now();
         MP_STATE.disconnectStartedAt = 0;
-        MP_STATE.peerFighterId = payload.hostFighterId;
-        if (typeof setDifficulty === "function" && payload.difficulty) {
+        MP_STATE.peerFighterId = payload?.hostFighterId;
+        MP_STATE.peerEquippedIds = sanitizeEquipIds(payload?.hostEquippedIds);
+        MP_STATE.myEquippedIds = sanitizeEquipIds(payload?.guestEquippedIds || MP_STATE.myEquippedIds);
+
+        if (typeof setDifficulty === "function" && payload?.difficulty) {
           setDifficulty(payload.difficulty);
         }
-        applySideFighters(payload.hostFighterId, payload.guestFighterId);
+        applySideFighters(
+          payload?.hostFighterId,
+          payload?.guestFighterId,
+          MP_STATE.peerEquippedIds,
+          MP_STATE.myEquippedIds
+        );
         if (winnerOverlay) winnerOverlay.classList.add("hidden");
         setMpStatus(`Phòng ${roomCode}: Đang đấu với ${selectedA.shortName} (Bạn là Phe B)!`);
       })
@@ -352,12 +669,51 @@
         MP_STATE.disconnectStartedAt = 0;
         handleRemoteAnswer(payload);
       })
+      .on("broadcast", { event: "rematch_vote" }, ({ payload }) => {
+        if (!MP_STATE.active || !isMatchEnded || MP_STATE.peerForfeited) return;
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
+        REMATCH_STATE.peerVote = true;
+        if (Array.isArray(payload?.equippedIds)) {
+          MP_STATE.peerEquippedIds = sanitizeEquipIds(payload.equippedIds);
+        }
+
+        if (REMATCH_STATE.myVote) {
+          if (MP_STATE.role === "host") triggerHostMultiplayerRestart();
+        } else {
+          setMpStatus(`Phòng ${MP_STATE.roomCode}: Đối thủ muốn đấu lại! Bấm "Chơi lại" để đồng ý.`);
+          if (logEl) logEl.textContent = "Đối thủ mời đấu lại! Bấm Chơi lại / Restart để bắt đầu.";
+        }
+      })
+      .on("broadcast", { event: "match_restart" }, ({ payload }) => {
+        if (!MP_STATE.active || MP_STATE.peerForfeited) return;
+        MP_STATE.peerLastSeen = Date.now();
+        MP_STATE.disconnectStartedAt = 0;
+        if (typeof setDifficulty === "function" && payload?.difficulty) {
+          setDifficulty(payload.difficulty);
+        }
+        const hostEq = sanitizeEquipIds(payload?.hostEquippedIds);
+        const guestEq = sanitizeEquipIds(payload?.guestEquippedIds);
+        MP_STATE.peerEquippedIds = MP_STATE.role === "host" ? guestEq : hostEq;
+        MP_STATE.myEquippedIds = MP_STATE.role === "host" ? hostEq : guestEq;
+
+        applySideFighters(
+          payload?.hostFighterId || MP_STATE.myFighterId,
+          payload?.guestFighterId || MP_STATE.peerFighterId,
+          hostEq,
+          guestEq
+        );
+        applyMultiplayerResetState();
+        if (qEl) qEl.textContent = "Đang nhận Câu 1 từ chủ phòng...";
+        if (logEl) logEl.textContent = "Cả 2 đã đồng ý đấu lại — Chuẩn bị Câu 1!";
+      })
       .on("broadcast", { event: "player_leave" }, () => {
         handlePeerDisconnected("Đối thủ đã rời phòng!");
       })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
           updateRoomControls(true);
+          setHudRestartLocked(true);
           await trackMyPresence();
           startPresenceWatchdog();
 
@@ -371,7 +727,10 @@
             if (qEl) qEl.textContent = `Đang chờ đối thủ nhập mã [${roomCode}]...`;
           } else {
             setMpStatus(`Đang kết nối vào phòng ${roomCode}...`);
-            broadcast("player_join", { fighterId: MP_STATE.myFighterId });
+            broadcast("player_join", {
+              fighterId: MP_STATE.myFighterId,
+              equippedIds: MP_STATE.myEquippedIds
+            });
           }
         }
       });
@@ -392,6 +751,7 @@
 
   async function leaveRoom(silent = false) {
     clearMpTimers();
+    setHudRestartLocked(false);
     if (MP_STATE.channel) {
       if (!silent) {
         try {
@@ -413,6 +773,8 @@
     MP_STATE.peerLastSeen = 0;
     MP_STATE.disconnectStartedAt = 0;
     MP_STATE.peerForfeited = false;
+    MP_STATE.myEquippedIds = [];
+    MP_STATE.peerEquippedIds = [];
     updateRoomControls(false);
     if (!silent) {
       setMpStatus("Đã rời phòng — Quay lại chế độ Offline.");
@@ -441,6 +803,7 @@
 
   function renderSyncedQuestion(question, turn) {
     if (isMatchEnded || MP_STATE.peerForfeited) return;
+    if (!isMatchEnded) setHudRestartLocked(true);
     currentQuestion = question;
     turnCount = turn;
     MP_STATE.roundLocked = false;
@@ -467,6 +830,12 @@
     }
   }
 
+  function getQuestionTotalSec(attacker) {
+    const baseMs = typeof QUESTION_TIME_MS !== "undefined" ? Number(QUESTION_TIME_MS) : 20000;
+    const bonusMs = Math.max(0, Number(attacker?.effect?.bonusTimeSec || 0)) * 1000;
+    return Math.max(1, (baseMs + bonusMs) / 1000);
+  }
+
   function resolveStrike(side, remainSec) {
     if (MP_STATE.roundLocked || isMatchEnded || MP_STATE.peerForfeited) return;
     MP_STATE.roundLocked = true;
@@ -475,6 +844,7 @@
     if (typeof setDisabled === "function") setDisabled(true);
 
     const isSideA = side === "a";
+    const defenderSide = isSideA ? "b" : "a";
     const attacker = isSideA ? selectedA : selectedB;
     const defender = isSideA ? selectedB : selectedA;
 
@@ -490,6 +860,8 @@
     const comboNow = isSideA ? currentCombo : enemyCombo;
     const diffMult = typeof getDifficultyMult === "function" ? getDifficultyMult() : 1;
     const rawScore = (100 + (comboNow - 1) * 25 + Math.round(remainSec * 5)) * diffMult;
+    const totalSec = getQuestionTotalSec(attacker);
+    const timeRatio = Math.max(0, Math.min(1, Number(remainSec) / totalSec));
 
     const result =
       typeof triggerAttackEffects === "function"
@@ -499,33 +871,48 @@
             combo: comboNow,
             baseDmg: attacker?.atk || 25,
             baseScore: rawScore,
+            timeRatio,
             side
+          })
+        : typeof window.computeStrikeOutcome === "function"
+        ? window.computeStrikeOutcome({
+            attacker,
+            defender,
+            combo: comboNow,
+            baseDmg: attacker?.atk || 25,
+            baseScore: rawScore,
+            timeRatio
           })
         : { dmg: attacker?.atk || 25, healed: 0, gainedScore: rawScore, isCrit: false, label: "" };
 
+    const defenseInfo = applyMpMythicalDefenseAndRebirth(defenderSide, result.dmg);
+    const addedShield = advanceMpMythicalAttackerShield(side);
+
     if (isSideA) {
       if (MP_STATE.role === "host") currentScore += result.gainedScore;
-      hpB = Math.max(0, hpB - result.dmg);
       if (result.healed > 0) hpA = Math.min(attacker?.maxHp || 100, hpA + result.healed);
     } else {
       if (MP_STATE.role === "guest") currentScore += result.gainedScore;
-      hpA = Math.max(0, hpA - result.dmg);
       if (result.healed > 0) hpB = Math.min(attacker?.maxHp || 100, hpB + result.healed);
     }
+
+    if (typeof updateScoreUI === "function") updateScoreUI();
 
     if (typeof sfx !== "undefined" && sfx) {
       const isMe = (MP_STATE.role === "host" && isSideA) || (MP_STATE.role === "guest" && !isSideA);
       if (result.isCrit) sfx.crit(attacker?.id);
       else if (isMe) sfx.hit(attacker?.id);
       else sfx.hurt();
-      if (result.healed > 0) setTimeout(() => sfx.heal(), 160);
+      if (result.healed > 0 || defenseInfo.revivedAmount > 0) {
+        setTimeout(() => sfx.heal(), 160);
+      }
     }
 
     playAnim(isSideA ? fighterA : fighterB, isSideA ? "attack-a" : "attack-b", 260);
     setTimeout(() => {
       if (isMatchEnded || MP_STATE.peerForfeited) return;
       playAnim(isSideA ? fighterB : fighterA, "hurt-shake", 400);
-      showDamage(isSideA ? dmgBEl : dmgAEl, result.dmg, result.isCrit);
+      showDamage(isSideA ? dmgBEl : dmgAEl, defenseInfo.actualHpLost, result.isCrit);
       if (typeof updateHP === "function") updateHP();
 
       if (!checkMultiplayerEnd()) {
@@ -536,8 +923,16 @@
     }, 150);
 
     if (logEl) {
+      const notes = [];
+      if (result.isCrit) notes.push("CHÍ MẠNG!");
+      if (defenseInfo.absorbed > 0) notes.push(`Khiên chặn ${defenseInfo.absorbed} ST`);
+      if (defenseInfo.revivedAmount > 0) {
+        notes.push(`${defender.shortName} Niết Bàn hồi +${defenseInfo.revivedAmount} HP`);
+      }
+      if (addedShield > 0) notes.push(`${attacker.shortName} nhận +${addedShield} Khiên`);
+
       logEl.textContent = `${attacker.shortName} trả lời nhanh hơn! Gây ${result.dmg} sát thương${
-        result.isCrit ? " [CHÍ MẠNG!]" : ""
+        notes.length ? ` [${notes.join(" • ")}]` : ""
       }`;
     }
   }
@@ -598,6 +993,7 @@
     if (typeof stopTimer === "function") stopTimer();
     isLocked = true;
     if (typeof setDisabled === "function") setDisabled(true);
+    setHudRestartLocked(false);
 
     const iAmHost = MP_STATE.role === "host";
     const iWon = iAmHost ? hpB <= 0 : hpA <= 0;
@@ -628,167 +1024,6 @@
     if (MP_STATE.role === "host") {
       scheduleHostNextTurn(turnCount + 1, 900);
     }
-  };
-
-  const REMATCH_STATE = {
-    myVote: false,
-    peerVote: false,
-    cooldownUntil: 0
-  };
-
-  function setHudRestartLocked(locked) {
-    document.querySelectorAll("button").forEach((btn) => {
-      const label = (btn.textContent || "").trim().toLowerCase();
-      if (label.includes("restart")) {
-        btn.disabled = locked;
-        btn.style.opacity = locked ? "0.45" : "1";
-        btn.style.cursor = locked ? "not-allowed" : "pointer";
-        btn.title = locked
-          ? "Không thể Restart giữa trận Online (chỉ dùng được khi hết trận)"
-          : "Đấu lại trận mới";
-      }
-    });
-  }
-
-  function applyMultiplayerResetState() {
-    if (typeof stopTimer === "function") stopTimer();
-    isMatchEnded = false;
-    isPaused = false;
-    isLocked = true;
-    MP_STATE.roundLocked = false;
-    MP_STATE.myWrongThisRound = false;
-    MP_STATE.peerWrongThisRound = false;
-    MP_STATE.peerForfeited = false;
-    REMATCH_STATE.myVote = false;
-    REMATCH_STATE.peerVote = false;
-
-    currentScore = 0;
-    currentCombo = 0;
-    enemyCombo = 0;
-    maxComboInMatch = 0;
-    turnCount = 0;
-
-    if (typeof selectedA !== "undefined" && selectedA) hpA = selectedA.maxHp || 100;
-    if (typeof selectedB !== "undefined" && selectedB) hpB = selectedB.maxHp || 100;
-
-    if (typeof updateHP === "function") updateHP();
-    if (typeof setDisabled === "function") setDisabled(true);
-    if (typeof clearAllFx === "function") clearAllFx();
-    if (typeof winnerOverlay !== "undefined" && winnerOverlay) {
-      winnerOverlay.classList.add("hidden");
-    }
-    setHudRestartLocked(true);
-  }
-
-  function triggerHostMultiplayerRestart() {
-    if (!MP_STATE.active || MP_STATE.role !== "host" || MP_STATE.peerForfeited) return;
-    const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
-    const hostId = selectedA?.id || MP_STATE.myFighterId || "nobita";
-    const guestId = selectedB?.id || MP_STATE.peerFighterId || "doraemon";
-
-    applySideFighters(hostId, guestId);
-    applyMultiplayerResetState();
-
-    broadcast("match_restart", {
-      hostFighterId: hostId,
-      guestFighterId: guestId,
-      difficulty: diff
-    });
-
-    if (logEl) logEl.textContent = "Cả 2 đã đồng ý đấu lại — Bắt đầu Câu 1!";
-    scheduleHostNextTurn(0, 300);
-  }
-
-  function requestMultiplayerRestart() {
-    if (!MP_STATE.active) return;
-
-    if (MP_STATE.peerForfeited) {
-      if (logEl) logEl.textContent = "Đối thủ đã rời/mất kết nối — Hãy tạo hoặc vào phòng mới để đấu tiếp.";
-      return;
-    }
-
-    if (!isMatchEnded) {
-      if (logEl) logEl.textContent = "Không thể Restart giữa trận Online! Hãy hoàn thành trận đấu.";
-      return;
-    }
-
-    const now = Date.now();
-    if (now < REMATCH_STATE.cooldownUntil) return;
-    REMATCH_STATE.cooldownUntil = now + 3000;
-
-    if (REMATCH_STATE.myVote) {
-      if (logEl) logEl.textContent = "Đã gửi lời mời đấu lại — Đang chờ đối thủ đồng ý...";
-      return;
-    }
-
-    REMATCH_STATE.myVote = true;
-    broadcast("rematch_vote", { side: MP_STATE.role === "host" ? "a" : "b" });
-
-    if (REMATCH_STATE.peerVote) {
-      if (MP_STATE.role === "host") triggerHostMultiplayerRestart();
-    } else {
-      if (logEl) logEl.textContent = "Đã gửi yêu cầu đấu lại — Chờ đối thủ xác nhận!";
-      setMpStatus(`Phòng ${MP_STATE.roomCode}: Đang chờ đối thủ đồng ý đấu lại...`);
-    }
-  }
-
-  const origCheckMultiplayerEnd = checkMultiplayerEnd;
-  checkMultiplayerEnd = function () {
-    const ended = origCheckMultiplayerEnd.apply(this, arguments);
-    if (ended) setHudRestartLocked(false);
-    return ended;
-  };
-
-  const origRenderSyncedQuestion = renderSyncedQuestion;
-  renderSyncedQuestion = function () {
-    if (!isMatchEnded) setHudRestartLocked(true);
-    return origRenderSyncedQuestion.apply(this, arguments);
-  };
-
-  const origSubscribeChannel = subscribeChannel;
-  subscribeChannel = async function (roomCode, role) {
-    await origSubscribeChannel.call(this, roomCode, role);
-    if (!MP_STATE.channel) return;
-
-    REMATCH_STATE.myVote = false;
-    REMATCH_STATE.peerVote = false;
-    setHudRestartLocked(true);
-
-    MP_STATE.channel
-      .on("broadcast", { event: "rematch_vote" }, () => {
-        if (!MP_STATE.active || !isMatchEnded || MP_STATE.peerForfeited) return;
-        MP_STATE.peerLastSeen = Date.now();
-        MP_STATE.disconnectStartedAt = 0;
-        REMATCH_STATE.peerVote = true;
-
-        if (REMATCH_STATE.myVote) {
-          if (MP_STATE.role === "host") triggerHostMultiplayerRestart();
-        } else {
-          setMpStatus(`Phòng ${MP_STATE.roomCode}: Đối thủ muốn đấu lại! Bấm "Chơi lại" để đồng ý.`);
-          if (logEl) logEl.textContent = "Đối thủ mời đấu lại! Bấm Chơi lại / Restart để bắt đầu.";
-        }
-      })
-      .on("broadcast", { event: "match_restart" }, ({ payload }) => {
-        if (!MP_STATE.active || MP_STATE.peerForfeited) return;
-        MP_STATE.peerLastSeen = Date.now();
-        MP_STATE.disconnectStartedAt = 0;
-        if (typeof setDifficulty === "function" && payload?.difficulty) {
-          setDifficulty(payload.difficulty);
-        }
-        applySideFighters(
-          payload?.hostFighterId || MP_STATE.myFighterId,
-          payload?.guestFighterId || MP_STATE.peerFighterId
-        );
-        applyMultiplayerResetState();
-        if (qEl) qEl.textContent = "Đang nhận Câu 1 từ chủ phòng...";
-        if (logEl) logEl.textContent = "Cả 2 đã đồng ý đấu lại — Chuẩn bị Câu 1!";
-      });
-  };
-
-  const origLeaveRoom = leaveRoom;
-  leaveRoom = async function (silent = false) {
-    setHudRestartLocked(false);
-    return origLeaveRoom.call(this, silent);
   };
 
   window.addEventListener("pagehide", () => {
@@ -827,6 +1062,7 @@
       return origResetGame.apply(this, arguments);
     };
   }
+
   window.MULTIPLAYER = MP_STATE;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", injectMultiplayerBar);
