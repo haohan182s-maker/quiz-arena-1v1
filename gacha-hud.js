@@ -65,14 +65,18 @@
   };
 
   function applyStats() {
-    (window.CHARACTERS || []).forEach((c) => {
-      const star = state.stars[c.id] || 0;
-      const mult = 1 + star * 0.08;
-      c.rarity = getRarity(c);
-      c.maxHp = c.maxHp === 1 ? 1 : Math.round(c.maxHp * mult);
-      c.atk = Math.round(c.atk * mult);
-    });
-  }
+  if (!Array.isArray(window.CHARACTERS)) return;
+  const sorted = sortByRarityOrder(window.CHARACTERS);
+  window.CHARACTERS.length = 0;
+  sorted.forEach((c) => {
+    const star = state.stars[c.id] || 0;
+    const mult = 1 + star * 0.08;
+    c.rarity = getRarity(c);
+    c.maxHp = c.maxHp === 1 ? 1 : Math.round(c.maxHp * mult);
+    c.atk = Math.round(c.atk * mult);
+    window.CHARACTERS.push(c);
+  });
+}
 
   function pickWeighted(items, getW) {
     const total = items.reduce((s, x) => s + Math.max(0, getW(x)), 0);
@@ -168,3 +172,23 @@
     ensureStoryButton();
   });
 })();
+const RARITY_ORDER = ["R", "SR", "SSR", "LIMITED"];
+
+function getRarityRank(charOrRarity) {
+  const raw = typeof charOrRarity === "string"
+    ? charOrRarity
+    : getRarity(charOrRarity);
+  const idx = RARITY_ORDER.indexOf(String(raw || "").trim().toUpperCase());
+  return idx === -1 ? RARITY_ORDER.length : idx;
+}
+
+function sortByRarityOrder(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const diff = getRarityRank(a.item) - getRarityRank(b.item);
+      return diff !== 0 ? diff : a.index - b.index;
+    })
+    .map((entry) => entry.item);
+}

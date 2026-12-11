@@ -576,12 +576,25 @@
   <script src="./gacha-hud_2.js"></script>
   <script>
     const RARITY_WEIGHTS = { R: 55, SR: 18, SSR: 2, LIMITED: 25 };
-    window.RARITY_WEIGHTS = RARITY_WEIGHTS;
-
+const RARITY_ORDER = ["R", "SR", "SSR", "LIMITED"];
+window.RARITY_WEIGHTS = RARITY_WEIGHTS;
+window.RARITY_ORDER = RARITY_ORDER;
+function sortByRarityOrder(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const ra = RARITY_ORDER.indexOf(String(a.item?.rarity || "").toUpperCase());
+      const rb = RARITY_ORDER.indexOf(String(b.item?.rarity || "").toUpperCase());
+      const rankA = ra === -1 ? RARITY_ORDER.length : ra;
+      const rankB = rb === -1 ? RARITY_ORDER.length : rb;
+      return rankA !== rankB ? rankA - rankB : a.index - b.index;
+    })
+    .map((entry) => entry.item);
+}
     const FALLBACK_IMG =
       (Array.isArray(window.CHARACTERS) && window.CHARACTERS[0]?.img) ||
       "./nhanvat/Nobita.png";
-
     function safeImgSrc(src) {
       const clean = String(src || "").trim();
       if (!clean || clean === "..." || clean.startsWith("...")) {
@@ -633,15 +646,17 @@
         return "R";
       }
 
-      const chars = (Array.isArray(window.CHARACTERS) ? window.CHARACTERS : []).map((c) => {
-        const rarity = inferRarity(c);
-        const weight =
-          typeof c.gachaWeight === "number" && c.gachaWeight > 0
-            ? c.gachaWeight
-            : WEIGHTS[rarity] || 20;
-        return { ...c, rarity, _weight: weight };
-      });
-      window.CHAR_ROSTER_VIEW = chars;
+      const chars = sortByRarityOrder(
+  (Array.isArray(window.CHARACTERS) ? window.CHARACTERS : []).map((c) => {
+    const rarity = inferRarity(c);
+    const weight =
+      typeof c.gachaWeight === "number" && c.gachaWeight > 0
+        ? c.gachaWeight
+        : WEIGHTS[rarity] || 20;
+    return { ...c, rarity, _weight: weight };
+  })
+);
+window.CHAR_ROSTER_VIEW = chars;
 
       const validIds = new Set(chars.map((c) => c.id));
 
@@ -852,7 +867,6 @@
       saveAll();
       render();
     })();
-
     function openRatesModal() {
       let backdrop = document.getElementById("rates-modal-backdrop");
       if (!backdrop) {

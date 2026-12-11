@@ -15,7 +15,6 @@
     "data:image/svg+xml;charset=UTF-8," +
     encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="40" r="28" fill="#facc15" opacity="0.45"/><polygon points="12,40 64,16 50,40 64,64" fill="#fde047"/></svg>`);
 
-  // Danh sách tướng dự phòng nếu file characters_*.js chưa có hoặc bị lỗi
   const DEFAULT_ROSTER_FALLBACK = [
     { id: "nobita", name: "Nobita", shortName: "Nobita", rarity: "R", img: "./icon/Nobita.png", battleImg: "./nhanvat/Nobita.png", maxHp: 240, atk: 36, damageReduction: 0.12 },
     { id: "doraemon", name: "Doraemon", shortName: "Doraemon", rarity: "R", img: "./icon/Doraemon.png", battleImg: "./nhanvat/Doraemon.png", maxHp: 270, atk: 32, damageReduction: 0.2 },
@@ -27,21 +26,96 @@
     { id: "saitama", name: "Saitama", shortName: "Saitama", rarity: "SSR", img: "./icon/Saitama.png", battleImg: "./nhanvat/Saitama.png", maxHp: 1, atk: 65, damageReduction: 0 },
     { id: "gojo", name: "Gojo", shortName: "Gojo", rarity: "SSR", img: "./icon/Gojo.png", battleImg: "./nhanvat/Gojo.png", maxHp: 310, atk: 42, damageReduction: 0.15 },
     { id: "win", name: "Win", shortName: "Win", rarity: "LIMITED", img: "./icon/Win.png", battleImg: "./nhanvat/Win.png", maxHp: 290, atk: 35, damageReduction: 0.14 },
-    { id: "luc", name: "Lực", shortName: "Lực", rarity: "LIMITED", img: "./icon/Luc.png", battleImg: "./nhanvat/Luc.png", maxHp: 380, atk: 38, damageReduction: 0.2 }
+    { id: "luc", name: "Lực", shortName: "Lực", rarity: "LIMITED", img: "./icon/Luc.png", battleImg: "./nhanvat/Luc.png", maxHp: 380, atk: 38, damageReduction: 0.2 },
+    { id: "trump", name: "Trump", shortName: "Trump", rarity: "SSR", img: "./icon/Trump.png", battleImg: "./nhanvat/Trump.png", maxHp: 350, atk: 39, damageReduction: 0.16 },
+    { id: "elonmusk", name: "ElonMusk", shortName: "Elon Musk", rarity: "SSR", img: "./icon/ElonMusk.png", battleImg: "./nhanvat/ElonMusk.png", maxHp: 300, atk: 43, damageReduction: 0.12 },
+    { id: "sinhvienhust", name: "SinhVienHust", shortName: "SV HUST", rarity: "LIMITED", img: "./icon/SinhVienHust.png", battleImg: "./nhanvat/SinhVienHust.png", maxHp: 220, atk: 46, damageReduction: 0.1 },
+    { id: "j97", name: "J97", shortName: "J97", rarity: "SR", img: "./icon/J97.png", battleImg: "./nhanvat/J97.png", maxHp: 285, atk: 35, damageReduction: 0.14 }
   ];
 
+  let rawRosterRef = null;
+  let proxiedRosterRef = null;
+  let lastRosterSig = "";
+
+  function computeRosterSignature(list) {
+    if (!Array.isArray(list)) return "";
+    return list
+      .map((c) => `${c?.id || ""}:${c?.name || ""}:${c?.shortName || ""}:${c?.rarity || ""}:${c?.maxHp || ""}:${c?.atk || ""}:${c?.damageReduction || ""}:${c?.img || ""}:${c?.battleImg || ""}`)
+      .join("|");
+  }
+
+  function wrapRosterWithProxy(arr) {
+    if (!Array.isArray(arr) || arr.__storyObserved) return arr;
+    const proxy = new Proxy(arr, {
+      set(target, prop, value, receiver) {
+        const ok = Reflect.set(target, prop, value, receiver);
+        scheduleRosterSync();
+        return ok;
+      },
+      deleteProperty(target, prop) {
+        const ok = Reflect.deleteProperty(target, prop);
+        scheduleRosterSync();
+        return ok;
+      }
+    });
+    Object.defineProperty(arr, "__storyObserved", { value: true, enumerable: false });
+    return proxy;
+  }
+
   function getCharacterRoster() {
-    if (Array.isArray(window.CHARACTERS) && window.CHARACTERS.length > 0) {
-      return window.CHARACTERS;
+    if (!Array.isArray(window.CHARACTERS) || window.CHARACTERS.length === 0) {
+      window.CHARACTERS = DEFAULT_ROSTER_FALLBACK.map((c) => ({ ...c }));
     }
-    window.CHARACTERS = DEFAULT_ROSTER_FALLBACK.map((c) => ({ ...c }));
+    if (window.CHARACTERS !== proxiedRosterRef) {
+      rawRosterRef = window.CHARACTERS;
+      proxiedRosterRef = wrapRosterWithProxy(rawRosterRef);
+      window.CHARACTERS = proxiedRosterRef;
+    }
     return window.CHARACTERS;
   }
 
-  /**
-   * BỘ KỸ NĂNG MỚI RIÊNG CHO CHẾ ĐỘ STORY (không lấy từ character.js)
-   * Bạn có thể thêm/sửa chiêu thức mới tại đây hoặc gán thêm vào window.STORY_SKILL_SET.
-   */
+  let syncTimer = null;
+  function scheduleRosterSync() {
+    if (syncTimer) return;
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      syncWithLatestRoster(false);
+    }, 30);
+  }
+
+  function syncWithLatestRoster(forceResetBattle) {
+    const chars = getCharacterRoster();
+    const sig = computeRosterSignature(chars);
+    if (!forceResetBattle && sig === lastRosterSig) return;
+    lastRosterSig = sig;
+
+    const currentId = hero?.id || rpg.heroId;
+    const matched = chars.find((c) => c.id === currentId) || chars[0] || null;
+    if (matched) {
+      rpg.heroId = matched.id;
+      saveRpg();
+    }
+
+    const prevMaxHp = hero?.maxHp || 1;
+    hero = buildHero(matched);
+    if (forceResetBattle) {
+      heroHp = hero.maxHp;
+      heroShield = hero.passives.has("aegis_ward") ? Math.round(hero.maxHp * 0.18) : 0;
+    } else if (hero.maxHp === 1) {
+      heroHp = 1;
+    } else {
+      const ratio = Math.max(0, Math.min(1, heroHp / Math.max(1, prevMaxHp)));
+      heroHp = Math.min(hero.maxHp, Math.max(1, Math.round(hero.maxHp * ratio)));
+    }
+
+    if (document.getElementById("hero-picker-modal")?.classList.contains("is-open")) {
+      openHeroPickerModal();
+    }
+    if (monster) {
+      renderAll();
+    }
+  }
+
   window.STORY_SKILL_SET = window.STORY_SKILL_SET || {
     s1: {
       id: "story_slash",
@@ -51,6 +125,10 @@
       mult: 1.05,
       critChance: 0.18,
       critMult: 1.65,
+      fxScale: 1.0,
+      travelMs: 560,
+      holdMs: 520,
+      fadeMs: 420,
       fxType: "normal"
     },
     s2: {
@@ -61,6 +139,10 @@
       mult: 1.75,
       critChance: 0.45,
       critMult: 1.85,
+      fxScale: 1.5,
+      travelMs: 680,
+      holdMs: 700,
+      fadeMs: 480,
       fxType: "normal"
     },
     s3: {
@@ -72,6 +154,10 @@
       critChance: 0.65,
       critMult: 2.1,
       healRatio: 0.1,
+      fxScale: 2.0,
+      travelMs: 800,
+      holdMs: 880,
+      fadeMs: 550,
       fxType: "crit"
     },
     s4: {
@@ -82,6 +168,10 @@
       mult: 0,
       healRatio: 0.25,
       shieldRatio: 0.18,
+      fxScale: 1.25,
+      travelMs: 650,
+      holdMs: 750,
+      fadeMs: 480,
       fxType: "heal"
     }
   };
@@ -336,12 +426,19 @@
     const end = getCenterPos(foeEl, window.innerWidth * 0.72, window.innerHeight * 0.45);
     const assets = window.EFFECT_ASSETS || {};
 
+    // Skill 1 = 1x, Skill 2 = 1.5x, Skill 3 = 2x
+    const fxScale = Number(skillDef.fxScale) || 1;
+    const travelMs = Number(skillDef.travelMs) || 600;
+    const holdMs = Number(skillDef.holdMs) || 650;
+    const fadeMs = Number(skillDef.fadeMs) || 450;
+
     if (skillDef.fxType === "heal") {
       const healSrc = skillDef.fxImg || assets.heal || FALLBACK_FX_SVG;
       const beam = document.createElement("div");
       beam.className = "fx-beam";
       beam.style.left = `${start.x}px`;
       beam.style.top = `${start.y}px`;
+      beam.style.transition = `left ${travelMs}ms ease-out, top ${travelMs}ms ease-out, transform ${travelMs}ms ease-out, opacity ${fadeMs}ms ease-in-out`;
 
       const img = document.createElement("img");
       img.src = healSrc;
@@ -354,16 +451,16 @@
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           beam.style.opacity = "1";
-          beam.style.transform = "translate(-50%, -50%) scale(1.25)";
-          beam.style.top = `${start.y - 26}px`;
+          beam.style.transform = `translate(-50%, -50%) scale(${(1.15 * fxScale).toFixed(2)})`;
+          beam.style.top = `${start.y - 28}px`;
         });
       });
 
       setTimeout(() => {
         beam.style.opacity = "0";
-        beam.style.transform = "translate(-50%, -50%) scale(1.5)";
-      }, 300);
-      setTimeout(() => beam.remove(), 560);
+        beam.style.transform = `translate(-50%, -50%) scale(${(1.35 * fxScale).toFixed(2)})`;
+      }, travelMs + holdMs);
+      setTimeout(() => beam.remove(), travelMs + holdMs + fadeMs + 60);
       return;
     }
 
@@ -377,6 +474,7 @@
     beam.className = "fx-beam";
     beam.style.left = `${start.x}px`;
     beam.style.top = `${start.y}px`;
+    beam.style.transition = `left ${travelMs}ms cubic-bezier(0.22, 0.85, 0.36, 1), top ${travelMs}ms cubic-bezier(0.22, 0.85, 0.36, 1), transform ${travelMs}ms ease-out, opacity ${fadeMs}ms ease-in-out`;
 
     const img = document.createElement("img");
     img.src = chosenImg;
@@ -391,22 +489,19 @@
         beam.style.opacity = "1";
         beam.style.left = `${end.x}px`;
         beam.style.top = `${end.y}px`;
-        beam.style.transform = isCrit
-          ? "translate(-50%, -50%) scale(1.28) rotate(12deg)"
-          : "translate(-50%, -50%) scale(1.12) rotate(8deg)";
+        beam.style.transform = `translate(-50%, -50%) scale(${fxScale.toFixed(2)}) rotate(${isCrit ? 12 : 8}deg)`;
       });
     });
 
     setTimeout(() => {
-      beam.style.opacity = "0";
-      beam.style.transform = "translate(-50%, -50%) scale(1.65)";
-
       const burst = document.createElement("div");
       burst.className = "fx-burst";
+      burst.style.width = `${Math.round(112 * fxScale)}px`;
+      burst.style.height = `${Math.round(112 * fxScale)}px`;
       burst.style.left = `${end.x}px`;
       burst.style.top = `${end.y}px`;
       layer.appendChild(burst);
-      setTimeout(() => burst.remove(), 360);
+      setTimeout(() => burst.remove(), 480);
 
       spawnFxPop(
         isCrit ? `CRIT -${dmg}` : `-${dmg}`,
@@ -414,9 +509,14 @@
         end.x,
         end.y - 24
       );
-    }, 265);
+    }, travelMs);
 
-    setTimeout(() => beam.remove(), 540);
+    setTimeout(() => {
+      beam.style.opacity = "0";
+      beam.style.transform = `translate(-50%, -50%) scale(${(fxScale * 1.18).toFixed(2)})`;
+    }, travelMs + holdMs);
+
+    setTimeout(() => beam.remove(), travelMs + holdMs + fadeMs + 60);
   }
 
   const log = (msg) => {
@@ -437,7 +537,7 @@
     const ch = CHAPTERS[chapIdx];
     const prog = getCharProgress(hero.id);
     const reqExp = needExp(prog.level);
-    const skSet = window.STORY_SKILL_SET;
+    const skSet = getHeroSkillSet(hero);
 
     document.getElementById("hud-hero-lv").textContent = `${hero.shortName || hero.name} Lv.${prog.level}`;
     document.getElementById("hud-gold").textContent = `Vàng: ${rpg.gold}`;
@@ -693,8 +793,8 @@
   }
 
   function triggerSkill(key) {
-    const skSet = window.STORY_SKILL_SET;
-    const skillDef = skSet?.[key];
+    const skSet = getHeroSkillSet(hero);
+const skillDef = skSet?.[key];
     if (!skillDef || ended || cd[key] > 0) return;
     cd[key] = skillDef.cdMs;
 
@@ -776,6 +876,10 @@
     lastNow = now;
 
     if (!ended) {
+      if (window.CHARACTERS && window.CHARACTERS !== proxiedRosterRef) {
+        syncWithLatestRoster(false);
+      }
+
       let tickCd = false;
       ["s1", "s2", "s3", "s4"].forEach((k) => {
         if (cd[k] > 0) { cd[k] = Math.max(0, cd[k] - dt); tickCd = true; }
@@ -792,6 +896,7 @@
 
   function startBattle(fullReset) {
     const chars = getCharacterRoster();
+    lastRosterSig = computeRosterSignature(chars);
     const chosen = chars.find((c) => c.id === (hero?.id || rpg.heroId)) || chars[0] || null;
     hero = buildHero(chosen);
 
@@ -812,6 +917,8 @@
     renderAll();
   }
 
+  window.refreshStoryRoster = () => syncWithLatestRoster(false);
+
   function init() {
     getCharacterRoster();
 
@@ -820,7 +927,10 @@
     document.getElementById("sk-3")?.addEventListener("click", () => triggerSkill("s3"));
     document.getElementById("sk-4")?.addEventListener("click", () => triggerSkill("s4"));
 
-    document.getElementById("btn-choose-hero")?.addEventListener("click", openHeroPickerModal);
+    document.getElementById("btn-choose-hero")?.addEventListener("click", () => {
+      syncWithLatestRoster(false);
+      openHeroPickerModal();
+    });
     document.getElementById("close-hero-picker")?.addEventListener("click", closeHeroPickerModal);
     document.getElementById("hero-picker-modal")?.addEventListener("click", (e) => {
       if (e.target.id === "hero-picker-modal") closeHeroPickerModal();
@@ -848,6 +958,14 @@
       startBattle(ended);
     });
 
+    window.addEventListener("storage", (e) => {
+      if (!e.key || e.key === EQUIP_KEY || e.key === EQUIP_LV_KEY || e.key === RPG_KEY) {
+        syncWithLatestRoster(false);
+      }
+    });
+
+    window.addEventListener("focus", () => syncWithLatestRoster(false));
+
     document.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       if (k === "1" || k === "q") triggerSkill("s1");
@@ -866,3 +984,16 @@
     init();
   }
 })();
+function getHeroSkillSet(currentHero) {
+  const baseSet = window.STORY_SKILL_SET || {};
+  const custom = currentHero?.skills && typeof currentHero.skills === "object"
+    ? currentHero.skills
+    : {};
+
+  return {
+    s1: { ...(baseSet.s1 || {}), ...(custom.s1 || {}) },
+    s2: { ...(baseSet.s2 || {}), ...(custom.s2 || {}) },
+    s3: { ...(baseSet.s3 || {}), ...(custom.s3 || {}) },
+    s4: { ...(baseSet.s4 || {}), ...(custom.s4 || {}) }
+  };
+}

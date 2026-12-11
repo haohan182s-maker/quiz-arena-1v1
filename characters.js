@@ -9,6 +9,51 @@ window.CHARACTERS = [
     maxHp: 240,
     atk: 36,
     counterAtk: 18,
+    skills: {
+      s1: {
+        title: "☄️ Đạn Không Khí [Q]",
+        label: "Đạn Không Khí",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/NobitaNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "💥 Bão Xung Kích [E]",
+        label: "Bão Xung Kích",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/NobitaCrit.png"
+      }
+    },
     effect: {
       label: "Súng không khí",
       effectImg: "./aeffect/NobitaNormal.png",
@@ -32,6 +77,51 @@ window.CHARACTERS = [
     maxHp: 270,
     atk: 32,
     counterAtk: 20,
+    skills: {
+      s1: {
+        title: "🥞 Bánh Rán Thần Lực [Q]",
+        label: "Bánh Rán Thần Lực",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/DoraemonCrit.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "🔥 Cầu Lửa Bảo Bối [E]",
+        label: "Cầu Lửa Bảo Bối",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/DoraemonCrit.png"
+      }
+    },
     effect: {
       label: "Bánh rán thần lực",
       effectImg: "./aeffect/DoraemonCrit.png",
@@ -55,6 +145,51 @@ window.CHARACTERS = [
     maxHp: 340,
     atk: 26,
     counterAtk: 28,
+    skills: {
+      s1: {
+        title: "🌀 Xoáy Ma Lực [Q]",
+        label: "Xoáy Ma Lực",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/MeliodasNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "💜 Tử Quang Phản Kích [E]",
+        label: "Tử Quang Phản Kích",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/MeliodasCrit.png"
+      }
+    },
     effect: {
       label: "Phản đòn ma thần",
       effectImg: "./aeffect/MeliodasNormal.png",
@@ -78,6 +213,51 @@ window.CHARACTERS = [
     maxHp: 180,
     atk: 44,
     counterAtk: 20,
+    skills: {
+      s1: {
+        title: "🌸 Ảo Ảnh Trảm [Q]",
+        label: "Ảo Ảnh Trảm",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/AizenCrit.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "🔮 Kính Hoa Thủy Nguyệt [E]",
+        label: "Kính Hoa Thủy Nguyệt",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/AizenCrit.png"
+      }
+    },
     effect: {
       label: "Kính hoa thủy nguyệt",
       effectImg: "./aeffect/AizenCrit.png",
@@ -101,6 +281,51 @@ window.CHARACTERS = [
     maxHp: 330,
     atk: 30,
     counterAtk: 20,
+    skills: {
+      s1: {
+        title: "👊 Gomu Gomu Pistol [Q]",
+        label: "Gomu Gomu Pistol",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/LuffyNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "🔥 Hỏa Quyền Hủy Diệt [E]",
+        label: "Hỏa Quyền Hủy Diệt",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/LuffyCrit.png"
+      }
+    },
     effect: {
       label: "Cao su siêu bền",
       effectImg: "./aeffect/LuffyNormal.png",
@@ -124,6 +349,51 @@ window.CHARACTERS = [
     maxHp: 300,
     atk: 34,
     counterAtk: 20,
+    skills: {
+      s1: {
+        title: "🔵 Khí Cầu Năng Lượng [Q]",
+        label: "Khí Cầu Năng Lượng",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/GokuNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "⚡ Kamehameha Tối Thượng [E]",
+        label: "Kamehameha Tối Thượng",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/GokuCrit.png"
+      }
+    },
     effect: {
       label: "Bùng nổ Super Saiyan",
       effectImg: "./aeffect/GokuNormal.png",
@@ -147,6 +417,51 @@ window.CHARACTERS = [
     maxHp: 420,
     atk: 22,
     counterAtk: 22,
+    skills: {
+      s1: {
+        title: "🟣 Hạt Hủy Diệt [Q]",
+        label: "Hạt Hủy Diệt",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/BeerusNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "☄️ Tia Hủy Diệt [E]",
+        label: "Tia Hủy Diệt",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/BeerusCrit.png"
+      }
+    },
     effect: {
       label: "Uy quyền Hủy Diệt",
       effectImg: "./aeffect/BeerusNormal.png",
@@ -170,6 +485,51 @@ window.CHARACTERS = [
     maxHp: 1,
     atk: 65,
     counterAtk: 22,
+    skills: {
+      s1: {
+        title: "👊 Đấm Thường [Q]",
+        label: "Đấm Thường",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/SaitamaNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "☄️ Đòn Nghiêm Túc [E]",
+        label: "Đòn Nghiêm Túc",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/SaitamaCrit.png"
+      }
+    },
     effect: {
       label: "Đòn nghiêm túc",
       effectImg: "./aeffect/SaitamaNormal.png",
@@ -193,6 +553,51 @@ window.CHARACTERS = [
     maxHp: 310,
     atk: 42,
     counterAtk: 24,
+    skills: {
+      s1: {
+        title: "🔵 Thương (Ao) [Q]",
+        label: "Thương",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/GojoNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "🟣 Hư Thức Tử (Murasaki) [E]",
+        label: "Hư Thức Tử",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/GojoCrit.png"
+      }
+    },
     effect: {
       label: "Vô lượng không xứ",
       effectImg: "./aeffect/GojoNormal.png",
@@ -216,6 +621,51 @@ window.CHARACTERS = [
     maxHp: 290,
     atk: 35,
     counterAtk: 21,
+    skills: {
+      s1: {
+        title: "🔥 Hỏa Tiễn Tốc Độ [Q]",
+        label: "Hỏa Tiễn Tốc Độ",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/WinNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "🐉 Hỏa Long Chiến Thắng [E]",
+        label: "Hỏa Long Chiến Thắng",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/WinCrit.png"
+      }
+    },
     effect: {
       label: "Bão tốc chiến thắng",
       effectImg: "./aeffect/WinNormal.png",
@@ -239,6 +689,51 @@ window.CHARACTERS = [
     maxHp: 380,
     atk: 38,
     counterAtk: 28,
+    skills: {
+      s1: {
+        title: "🗡️ Phi Tiêu Cương Lực [Q]",
+        label: "Phi Tiêu Cương Lực",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/LucNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "⚡ Lôi Kích Áp Đảo [E]",
+        label: "Lôi Kích Áp Đảo",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/LucCrit.png"
+      }
+    },
     effect: {
       label: "Cương lực áp đảo",
       effectImg: "./aeffect/LucNormal.png",
@@ -250,6 +745,278 @@ window.CHARACTERS = [
       critMult: 1.75,
       damageReduction: 0.2,
       bonusTimeSec: 0
+    }
+  },
+  {
+    id: "trump",
+    name: "Trump",
+    shortName: "Trump",
+    rarity: "SR",
+    img: "./icon/Trump.png",
+    battleImg: "./nhanvat/Trump.png",
+    maxHp: 350,
+    atk: 39,
+    counterAtk: 25,
+    skills: {
+      s1: {
+        title: "🚀 Hỏa Tiễn Tấn Công [Q]",
+        label: "Hỏa Tiễn Tấn Công",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/TrumpNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: " Stamp Đánh Thuế [E]",
+        label: "Đánh Thuế",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/TrumpCrit.png"
+      }
+    },
+    effect: {
+      label: "Thương thuyết đỉnh cao",
+      effectImg: "./aeffect/TrumpNormal.png",
+      critImg: "./aeffect/TrumpCrit.png",
+      scoreMult: 1.18,
+      healEveryCombo: 3,
+      healAmount: 40,
+      critEveryCombo: 2,
+      critMult: 1.85,
+      damageReduction: 0.16,
+      bonusTimeSec: 0.5
+    }
+  },
+  {
+    id: "elonmusk",
+    name: "ElonMusk",
+    shortName: "Elon Musk",
+    rarity: "SR",
+    img: "./icon/ElonMusk.png",
+    battleImg: "./nhanvat/ElonMusk.png",
+    maxHp: 300,
+    atk: 43,
+    counterAtk: 22,
+    skills: {
+      s1: {
+        title: "💵 Mưa Đô La [Q]",
+        label: "Mưa Đô La",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/ElonMuskNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "🛻 Cybertruck Càn Quét [E]",
+        label: "Cybertruck Càn Quét",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/ElonMuskCrit.png"
+      }
+    },
+    effect: {
+      label: "Tên lửa xuyên vũ trụ",
+      effectImg: "./aeffect/ElonMuskNormal.png",
+      critImg: "./aeffect/ElonMuskCrit.png",
+      scoreMult: 1.22,
+      healEveryCombo: 3,
+      healAmount: 35,
+      critEveryCombo: 2,
+      critMult: 1.9,
+      damageReduction: 0.12,
+      bonusTimeSec: 1.0
+    }
+  },
+  {
+    id: "sinhvienhust",
+    name: "SinhVienHust",
+    shortName: "SV HUST",
+    rarity: "SSR",
+    img: "./icon/SinhVienHust.png",
+    battleImg: "./nhanvat/SinhVienHust.png",
+    maxHp: 220,
+    atk: 46,
+    counterAtk: 26,
+    skills: {
+      s1: {
+        title: "📘 Sách Giải Tích [Q]",
+        label: "Sách Giải Tích",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/SinhVienHustNormal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "🍚 Em Ăn Cơm Chưa [E]",
+        label: "Em Ăn Cơm Chưa",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/SinhVienHustCrit.png"
+      }
+    },
+    effect: {
+      label: "Deadline bất tử",
+      effectImg: "./aeffect/SinhVienHustNormal.png",
+      critImg: "./aeffect/SinhVienHustCrit.png",
+      scoreMult: 1.25,
+      healEveryCombo: 4,
+      healAmount: 30,
+      critEveryCombo: 2,
+      critMult: 2.1,
+      damageReduction: 0.1,
+      bonusTimeSec: 1.0
+    }
+  },
+  {
+    id: "j97",
+    name: "J97",
+    shortName: "J97",
+    rarity: "R",
+    img: "./icon/J97.png",
+    battleImg: "./nhanvat/J97.png",
+    maxHp: 285,
+    atk: 35,
+    counterAtk: 21,
+    skills: {
+      s1: {
+        title: "☀️ Vầng Sáng Đóm [Q]",
+        label: "Vầng Sáng Đóm",
+        cdMs: 1300,
+        mult: 1.1,
+        critChance: 0.22,
+        critMult: 1.7,
+        fxScale: 1.0,
+        travelMs: 560,
+        holdMs: 520,
+        fadeMs: 420,
+        fxType: "normal",
+        fxImg: "./aeffect/J97Normal.png"
+      },
+      s2: {
+        title: "",
+        label: "",
+        cdMs: 4000,
+        mult: 1.85,
+        critChance: 0.45,
+        critMult: 1.9,
+        fxScale: 1.5,
+        travelMs: 680,
+        holdMs: 700,
+        fadeMs: 480,
+        fxType: "normal",
+        fxImg: ""
+      },
+      s3: {
+        title: "💵 Cọc 5 Củ [E]",
+        label: "Cọc 5 Củ",
+        cdMs: 8000,
+        mult: 2.6,
+        critChance: 0.7,
+        critMult: 2.2,
+        healRatio: 0.12,
+        fxScale: 2.0,
+        travelMs: 800,
+        holdMs: 880,
+        fadeMs: 550,
+        fxType: "crit",
+        fxImg: "./aeffect/J97Crit.png"
+      }
+    },
+    effect: {
+      label: "Giai điệu bùng nổ",
+      effectImg: "./aeffect/J97Normal.png",
+      critImg: "./aeffect/J97Crit.png",
+      scoreMult: 1.15,
+      healEveryCombo: 3,
+      healAmount: 40,
+      critEveryCombo: 2,
+      critMult: 1.7,
+      damageReduction: 0.14,
+      bonusTimeSec: 0.5
     }
   }
 ];
@@ -304,7 +1071,7 @@ window.resolveCharacterEffect = function resolveCharacterEffect(char, roster) {
   if (!base.effectImg) base.effectImg = base.hitImg || assets.hit || "";
   if (!base.critImg) base.critImg = assets.crit || base.effectImg || "";
   if (!base.hitImg) base.hitImg = base.effectImg || assets.hit || "";
-  if (!base.healImg) base.healImg = assets.heal || base.effectImg || "";
+  if (!base.healImg) base.healImg = base.healImg || base.effectImg || assets.heal || "";
 
   return base;
 };
@@ -328,6 +1095,9 @@ window.resolveCharacterEffect = function resolveCharacterEffect(char, roster) {
     pushValid(eff.critImg);
     pushValid(eff.hitImg);
     pushValid(eff.healImg);
+    if (c.skills && typeof c.skills === "object") {
+      Object.values(c.skills).forEach((sk) => pushValid(sk?.fxImg));
+    }
   });
 
   Object.values(window.EFFECT_ASSETS || {}).forEach(pushValid);
