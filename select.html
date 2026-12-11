@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
   <link rel="prefetch" href="index.html">
+  <link rel="prefetch" href="story-mode.html">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chọn Nhân Vật & Gacha — Quiz Battle</title>
@@ -74,7 +75,8 @@
       align-items: center;
       gap: 8px;
     }
-.controls a,
+
+    .controls a,
     .controls button {
       border-radius: 8px;
       padding: 8px 13px;
@@ -94,7 +96,6 @@
       transform: translateY(-1px);
     }
 
-    /* Nút Gacha nổi bật kiểu thẻ/khung chiến lợi phẩm */
     .btn-gacha {
       color: #fef3c7 !important;
       background: linear-gradient(180deg, rgba(180, 83, 9, 0.85), rgba(124, 45, 18, 0.9)) !important;
@@ -111,7 +112,6 @@
         0 0 16px rgba(245, 158, 11, 0.38) !important;
     }
 
-    /* Nút chọn Phe A / Phe B khi đang kích hoạt: giữ nền tối, nhấn bằng viền sáng */
     .btn-slot.active {
       background: rgba(14, 116, 144, 0.32) !important;
       color: #e0f2fe !important;
@@ -129,6 +129,7 @@
         inset 0 0 10px rgba(251, 191, 36, 0.2),
         0 0 12px rgba(251, 191, 36, 0.35) !important;
     }
+
     button {
       font: inherit;
       cursor: pointer;
@@ -227,7 +228,6 @@
       padding: 0 6px;
     }
 
-    /* Viền neon chạy bám sát chu vi 2 ô Phe A / Phe B */
     .neon-border-svg {
       position: absolute;
       inset: 0;
@@ -319,6 +319,7 @@
     .r-R { background: #475569; color: #fff; }
     .r-SR { background: #7c3aed; color: #fff; }
     .r-SSR { background: #eab308; color: #111827; }
+    .r-LIMITED { background: linear-gradient(135deg, #ec4899, #f59e0b); color: #fff; }
 
     .bottom-bar {
       display: flex;
@@ -410,7 +411,7 @@
       border-bottom: 1px solid rgba(148, 163, 184, 0.16);
       text-align: left;
     }
-/* --- KHUNG TRANH CHO THANH TRÊN --- */
+
     .topbar {
       position: relative;
       background:
@@ -419,7 +420,6 @@
       border-radius: 6px;
       padding: 10px 14px;
       margin-bottom: 20px;
-      /* Tạo viền kép + độ sâu lòng khung tranh */
       box-shadow:
         0 0 0 2px #2b1e0e,
         0 0 0 4px rgba(180, 132, 52, 0.45),
@@ -429,7 +429,6 @@
         0 14px 30px rgba(0, 0, 0, 0.65);
     }
 
-    /* 4 góc trang trí kiểu nẹp góc khung tranh */
     .topbar::before,
     .topbar::after {
       content: "";
@@ -456,7 +455,6 @@
       border-bottom-right-radius: 4px;
     }
 
-    /* Các ô Pts / Vé & nút bấm bên trong: dạng bảng/khung tranh nhỏ */
     .pill,
     .controls a,
     .controls button {
@@ -485,7 +483,6 @@
         inset 0 0 0 1.5px rgba(255, 236, 179, 0.28) !important;
     }
 
-    /* Nút Quay Gacha: khung đỏ-vàng kiểu huy chương / khung tranh nổi bật */
     .btn-gacha {
       color: #fff3c4 !important;
       background: linear-gradient(180deg, #7c2d12 0%, #451a03 100%) !important;
@@ -496,7 +493,6 @@
         inset 0 0 0 1.5px rgba(254, 240, 138, 0.25) !important;
     }
 
-    /* Phe A / Phe B đang chọn: giữ viền khung tranh nhưng đổi ánh viền bên trong */
     .btn-slot.active {
       border-color: #38bdf8 !important;
       color: #e0f2fe !important;
@@ -514,6 +510,7 @@
         0 0 12px rgba(251, 191, 36, 0.4),
         inset 0 0 0 1.5px rgba(254, 243, 199, 0.3) !important;
     }
+
     .rates-table td:last-child,
     .rates-table th:last-child {
       text-align: right;
@@ -543,6 +540,7 @@
       </div>
       <div class="controls">
         <a href="./index.html" class="btn-slot" style="text-decoration:none;display:inline-flex;align-items:center;">🏠 Menu</a>
+        <a href="./story-mode.html" id="btn-story-mode" class="btn-slot" style="text-decoration:none;display:inline-flex;align-items:center;">📖 Story</a>
         <button type="button" id="btn-rates" class="btn-rates">Tỉ lệ</button>
         <button type="button" id="btn-pull" class="btn-gacha">Quay Gacha (100 pts / 1 vé)</button>
         <button type="button" class="btn-slot active" id="btn-slot-a">Đang chọn: Phe A</button>
@@ -575,8 +573,9 @@
   <script src="./trangbi.js"></script>
   <script src="./equip-drop.js"></script>
   <script src="./equip-hud.js"></script>
+  <script src="./gacha-hud_2.js"></script>
   <script>
-    const RARITY_WEIGHTS = { R: 80, SR: 18, SSR: 2 };
+    const RARITY_WEIGHTS = { R: 55, SR: 18, SSR: 2, LIMITED: 25 };
     window.RARITY_WEIGHTS = RARITY_WEIGHTS;
 
     const FALLBACK_IMG =
@@ -621,13 +620,14 @@
     (function () {
       const GACHA_KEY = "quiz_battle_gacha_v1";
       const PICK_KEY = "quiz_battle_pick_v1";
-      const WEIGHTS = { R: 55, SR: 32, SSR: 13 };
+      const WEIGHTS = RARITY_WEIGHTS;
 
       function inferRarity(c) {
         if (c && typeof c.rarity === "string" && WEIGHTS[c.rarity.toUpperCase()]) {
           return c.rarity.toUpperCase();
         }
         const power = (Number(c?.atk) || 0) * 4 + (Number(c?.maxHp) || 0);
+        if (power >= 480) return "LIMITED";
         if (power >= 440) return "SSR";
         if (power >= 370) return "SR";
         return "R";
@@ -845,40 +845,12 @@
         saveAll();
       });
 
+      document.getElementById("btn-story-mode")?.addEventListener("click", () => {
+        saveAll();
+      });
+
       saveAll();
       render();
-    })();
-
-    (function () {
-      const GACHA_KEY = "quiz_battle_gacha_v1";
-
-      window.GachaReset = function (keepStarters = false) {
-        const unlocked = keepStarters
-          ? (Array.isArray(window.CHARACTERS) ? window.CHARACTERS.slice(0, 3).map((c) => c.id) : [])
-          : [];
-        const emptyState = { coins: 0, tickets: 0, unlocked, stars: {} };
-        localStorage.setItem(GACHA_KEY, JSON.stringify(emptyState));
-        location.reload();
-      };
-
-      window.GrantGacha = function (pts = 1000, tickets = 5) {
-        let current = { coins: 0, tickets: 0, unlocked: [], stars: {} };
-        try {
-          const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null");
-          if (raw && typeof raw === "object") {
-            current = {
-              coins: Number(raw.coins) || 0,
-              tickets: Number(raw.tickets) || 0,
-              unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [],
-              stars: raw.stars && typeof raw.stars === "object" ? raw.stars : {}
-            };
-          }
-        } catch (_) {}
-        current.coins = Math.max(0, current.coins + (Number(pts) || 0));
-        current.tickets = Math.max(0, current.tickets + (Number(tickets) || 0));
-        localStorage.setItem(GACHA_KEY, JSON.stringify(current));
-        location.reload();
-      };
     })();
 
     function openRatesModal() {
@@ -915,7 +887,7 @@
       const readyPool = allChars.filter(isCharacterReady);
       const pool = readyPool.length ? readyPool : allChars;
 
-      const grouped = { R: [], SR: [], SSR: [] };
+      const grouped = { R: [], SR: [], SSR: [], LIMITED: [] };
       pool.forEach((c) => {
         const r = grouped[c.rarity] ? c.rarity : "R";
         grouped[r].push(c);

@@ -210,7 +210,7 @@ window.CHARACTERS = [
     id: "win",
     name: "Win",
     shortName: "Win",
-    rarity: "R",
+    rarity: "LIMITED",
     img: "./icon/Win.png",
     battleImg: "./nhanvat/Win.png",
     maxHp: 290,
@@ -233,7 +233,7 @@ window.CHARACTERS = [
     id: "luc",
     name: "Lực",
     shortName: "Lực",
-    rarity: "SR",
+    rarity: "LIMITED",
     img: "./icon/Luc.png",
     battleImg: "./nhanvat/Luc.png",
     maxHp: 380,
@@ -260,6 +260,55 @@ window.EFFECT_ASSETS = {
   heal: "https://i.postimg.cc/LXRSNHfz/stock-vector-healing-flat-illustration-symbol-and-icon-healing-effect-for-your-games-for-your-art-or.png"
 };
 
+window.DEFAULT_SKILL_EFFECT = {
+  label: "Kỹ năng cơ bản (Chưa cập nhật)",
+  effectImg: "",
+  critImg: "",
+  hitImg: "",
+  healImg: "",
+  scoreMult: 1.0,
+  healEveryCombo: 3,
+  healAmount: 30,
+  critEveryCombo: 2,
+  critMult: 1.5,
+  damageReduction: 0.1,
+  bonusTimeSec: 0
+};
+
+/**
+ * Kế thừa effect skill cho nhân vật:
+ * - Luôn có khung mặc định từ DEFAULT_SKILL_EFFECT để tướng C2 chưa có `effect` không bị lỗi.
+ * - Nếu tướng có `inheritEffectFrom` / `parentId` (ví dụ trỏ tới tướng gốc) thì kế thừa effect của tướng đó trước,
+ *   sau đó mới ghi đè các field riêng của chính tướng (nếu có).
+ */
+window.resolveCharacterEffect = function resolveCharacterEffect(char, roster) {
+  const list = Array.isArray(roster) ? roster : Array.isArray(window.CHARACTERS) ? window.CHARACTERS : [];
+  const base = { ...(window.DEFAULT_SKILL_EFFECT || {}) };
+  if (!char || typeof char !== "object") return base;
+
+  const visited = new Set([char.id].filter(Boolean));
+  const parentId = char.inheritEffectFrom || char.parentId || null;
+  if (parentId && !visited.has(parentId)) {
+    visited.add(parentId);
+    const parent = list.find((item) => item && item.id === parentId);
+    if (parent && parent.effect && typeof parent.effect === "object") {
+      Object.assign(base, parent.effect);
+    }
+  }
+
+  if (char.effect && typeof char.effect === "object") {
+    Object.assign(base, char.effect);
+  }
+
+  const assets = window.EFFECT_ASSETS || {};
+  if (!base.effectImg) base.effectImg = base.hitImg || assets.hit || "";
+  if (!base.critImg) base.critImg = assets.crit || base.effectImg || "";
+  if (!base.hitImg) base.hitImg = base.effectImg || assets.hit || "";
+  if (!base.healImg) base.healImg = assets.heal || base.effectImg || "";
+
+  return base;
+};
+
 (function preloadCharacterAssets() {
   if (!Array.isArray(window.CHARACTERS)) return;
 
@@ -272,12 +321,13 @@ window.EFFECT_ASSETS = {
   };
 
   window.CHARACTERS.forEach((c) => {
+    const eff = window.resolveCharacterEffect(c, window.CHARACTERS);
     pushValid(c.img);
     pushValid(c.battleImg);
-    pushValid(c.effect?.effectImg);
-    pushValid(c.effect?.critImg);
-    pushValid(c.effect?.hitImg);
-    pushValid(c.effect?.healImg);
+    pushValid(eff.effectImg);
+    pushValid(eff.critImg);
+    pushValid(eff.hitImg);
+    pushValid(eff.healImg);
   });
 
   Object.values(window.EFFECT_ASSETS || {}).forEach(pushValid);
