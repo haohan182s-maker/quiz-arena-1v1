@@ -529,8 +529,65 @@
       .vs-stage { grid-template-columns: 1fr; }
       .vs-badge { text-align: center; }
     }
+    
   </style>
 </head>
+<style>
+  .gacha-shop-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 16px;
+  }
+  .gacha-shop-backdrop.open {
+    display: flex;
+  }
+  .gacha-shop-modal {
+    width: min(680px, 100%);
+    max-height: 85dvh;
+    overflow-y: auto;
+    background: #0f172a;
+    border: 2px solid #c99b49;
+    border-radius: 14px;
+    padding: 18px 20px;
+    color: #f8fafc;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  }
+  .gacha-shop-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .gacha-shop-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+  }
+</style>
+
+<div class="gacha-shop-backdrop" id="gacha-shop-backdrop">
+  <div class="gacha-shop-modal" role="dialog" aria-modal="true">
+    <div class="rates-modal-header">
+      <h3>🛒 Shop Vật Phẩm (Dùng Pts)</h3>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="pill" id="shop-modal-pts">Pts: 0</span>
+        <button type="button" class="rates-close" id="gacha-shop-close">&times;</button>
+      </div>
+    </div>
+    <div id="gacha-shop-msg" style="font-size:12.5px;color:#fde047;min-height:18px;"></div>
+    <div class="gacha-shop-grid" id="gacha-shop-grid"></div>
+  </div>
+</div>
 <body>
   <div class="wrap">
     <div class="topbar">
@@ -543,6 +600,7 @@
         <a href="./story-mode.html" id="btn-story-mode" class="btn-slot" style="text-decoration:none;display:inline-flex;align-items:center;">📖 Story</a>
         <button type="button" id="btn-rates" class="btn-rates">Tỉ lệ</button>
         <button type="button" id="btn-pull" class="btn-gacha">Quay Gacha (100 pts / 1 vé)</button>
+        <button type="button" id="btn-open-gacha-shop" class="btn-slot">🛒 Shop</button>
         <button type="button" class="btn-slot active" id="btn-slot-a">Đang chọn: Phe A</button>
         <button type="button" class="btn-slot" id="btn-slot-b">Đang chọn: Phe B</button>
       </div>
@@ -574,6 +632,7 @@
   <script src="./equip-drop.js"></script>
   <script src="./equip-hud.js"></script>
   <script src="./gacha-hud_2.js"></script>
+  <script src="./items-shop.js"></script>
   <script>
     const RARITY_WEIGHTS = { R: 55, SR: 18, SSR: 2, LIMITED: 25 };
 const RARITY_ORDER = ["R", "SR", "SSR", "LIMITED"];
@@ -676,7 +735,72 @@ function sortByRarityOrder(list) {
       if (!char || !char.id) return false;
       return isValidAssetUrl(char.img) && isValidAssetUrl(char.battleImg);
     }
+(function initGachaPtsShop() {
+  const GACHA_KEY = "quiz_battle_gacha_v1";
+  const backdrop = document.getElementById("gacha-shop-backdrop");
+  const openBtn = document.getElementById("btn-open-gacha-shop");
+  const closeBtn = document.getElementById("gacha-shop-close");
+  const gridEl = document.getElementById("gacha-shop-grid");
+  const ptsEl = document.getElementById("shop-modal-pts");
+  const msgEl = document.getElementById("gacha-shop-msg");
 
+  if (!backdrop || !openBtn || !gridEl || !window.ItemShopSystem) return;
+
+  function syncTopbarPtsFromStorage() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(GACHA_KEY) || "null");
+      if (raw && typeof raw.coins === "number") {
+        const uiCoins = document.getElementById("ui-coins");
+        if (uiCoins) uiCoins.textContent = `Pts: ${raw.coins}`;
+      }
+    } catch (_) {}
+  }
+
+  function renderShop() {
+    const pts = window.ItemShopSystem.getGachaPts();
+    if (ptsEl) ptsEl.textContent = `Pts: ${pts}`;
+    syncTopbarPtsFromStorage();
+
+    gridEl.innerHTML = "";
+    window.ItemShopSystem.catalog.forEach((it) => {
+      const pricePts = Number(it.pricePts) || Math.ceil((Number(it.priceGold) || 40) * 0.75);
+      const ownedQty = it.type === "gacha_ticket" ? "Vé" : `Túi: ${window.ItemShopSystem.getCount(it.id)}`;
+
+      const box = document.createElement("div");
+      box.className = "gacha-shop-item";
+      box.innerHTML = `
+        <div>
+          <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+            <strong style="font-size:13.5px;color:#fde68a;">${it.icon} ${it.name}</strong>
+            <span style="font-size:11px;color:#93c5fd;">${ownedQty}</span>
+          </div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:4px;line-height:1.35;">${it.desc}</div>
+        </div>
+        <button type="button" class="btn-gacha" style="width:100%;padding:7px 10px;font-size:12.5px;" ${pts < pricePts ? "disabled" : ""}>
+          Mua (${pricePts} Pts)
+        </button>
+      `;
+
+      box.querySelector("button").onclick = () => {
+        const res = window.ItemShopSystem.buyWithPts(it.id, 1);
+        if (msgEl) msgEl.textContent = res.msg;
+        renderShop();
+      };
+      gridEl.appendChild(box);
+    });
+  }
+
+  openBtn.addEventListener("click", () => {
+    if (msgEl) msgEl.textContent = "";
+    renderShop();
+    backdrop.classList.add("open");
+  });
+
+  closeBtn?.addEventListener("click", () => backdrop.classList.remove("open"));
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) backdrop.classList.remove("open");
+  });
+})();
     function attachNeonBorder(boxEl, colorHex, glowRgba) {
       if (!boxEl || boxEl.querySelector(".neon-border-svg")) return;
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

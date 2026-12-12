@@ -88,7 +88,60 @@
 
     return { dropped: true, item, rarity, isNew };
   }
+function rollStoryDrop({ isBoss = false, isElite = false, chapterId = 1 } = {}) {
+    const pool = getList();
+    if (!pool.length) return { dropped: false, item: null, isNew: false };
 
+    // Tỉ lệ rớt cơ bản thấp hơn nhiều so với Quiz Game (55% - 85%)
+    // Thường: 3%, Tinh Anh: 9%, Boss: 25% (cộng nhẹ 0.5% mỗi chương)
+    let chance = isBoss ? 0.25 : isElite ? 0.09 : 0.03;
+    chance = Math.min(0.45, chance + Math.max(0, chapterId - 1) * 0.005);
+
+    if (Math.random() > chance) {
+      return { dropped: false, item: null, isNew: false };
+    }
+
+    const byRarity = new Map();
+    for (const eq of pool) {
+      const r = String(eq.rarity || "common").toLowerCase();
+      if (!byRarity.has(r)) byRarity.set(r, []);
+      byRarity.get(r).push(eq);
+    }
+
+    // Story Mode thiên về đồ Common / Uncommon; Boss mới tăng nhẹ tỉ lệ đồ hiếm
+    const storyWeights = {
+      common: isBoss ? 48 : isElite ? 62 : 76,
+      uncommon: isBoss ? 32 : isElite ? 26 : 19,
+      epic: isBoss ? 14 : isElite ? 9 : 4.2,
+      legendary: isBoss ? 5 : isElite ? 2.6 : 0.7,
+      mythical: isBoss ? 1 : isElite ? 0.4 : 0.1
+    };
+
+    const entries = [...byRarity.keys()]
+      .map((r) => [r, storyWeights[r] ?? 1])
+      .filter(([, w]) => w > 0);
+
+    const total = entries.reduce((s, [, w]) => s + w, 0);
+    let roll = Math.random() * total;
+    let rarity = entries[entries.length - 1][0];
+    for (const [r, w] of entries) {
+      roll -= w;
+      if (roll <= 0) {
+        rarity = r;
+        break;
+      }
+    }
+
+    const group = byRarity.get(rarity) || pool;
+    const item = group[Math.floor(Math.random() * group.length)];
+
+    const isNew = !owned.has(item.id);
+    owned.add(item.id);
+    saveOwned();
+    window.EquipmentSystem?.refresh?.();
+
+    return { dropped: true, item, rarity, isNew };
+  }
   function rollOnceForMatch({ difficulty = "easy", enemyChar = null, matchToken = null, forceDrop = false } = {}) {
     if (!forceDrop && matchToken !== null && rolledToken === matchToken) {
       return { dropped: false, item: null, isNew: false };
@@ -98,8 +151,9 @@
     return res;
   }
 
-  window.EquipDropSystem = {
+ window.EquipDropSystem = {
     roll: rollOne,
+    rollStoryDrop,
     rollOnceForMatch,
     resetMatchDropGuard() {
       rolledToken = null;

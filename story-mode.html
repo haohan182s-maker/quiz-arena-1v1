@@ -377,7 +377,319 @@
       color: #f8fafc;
       box-shadow: 0 20px 48px rgba(0, 0, 0, 0.85);
     }
+/* Thu gọn và làm sắc nét dải Quick Access */
+#quick-access-bar,
+.quick-access-bar,
+.quick-access-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
 
+.quick-slot-btn {
+  min-height: 38px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Thu gọn ô log chiến đấu phía dưới */
+#battle-log {
+  min-height: 36px;
+  max-height: 48px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  background: rgba(9, 13, 24, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Nhấn mạnh các nút chính trên thanh trên cùng */
+.top-toolbar .btn,
+.story-toolbar button {
+  border-radius: 10px;
+  font-weight: 700;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.top-toolbar .btn:hover,
+.story-toolbar button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+/* Khung bọc ngoài chỉ làm hàng ngang 3 cột: Player - VS/Nút - Enemy */
+.story-arena {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: 14px;
+}
+
+#ally-card,
+#foe-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 14px;
+  min-height: 235px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.5);
+}
+
+#ally-card {
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+}
+
+#foe-card {
+  border: 1.5px solid rgba(248, 113, 113, 0.35);
+}
+
+#foe-card.is-boss {
+  border-color: rgba(248, 113, 113, 0.78);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.25), 0 12px 26px rgba(2, 6, 23, 0.6);
+}
+
+#ally-card img,
+#foe-card img {
+  width: auto !important;
+  height: auto !important;
+  max-width: 170px;
+  object-fit: contain;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  margin: 8px auto;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.85));
+}
+
+#ally-card .bar-track,
+#foe-card .bar-track {
+  flex: 0 0 auto !important;
+  width: 100%;
+  max-width: 320px;
+  height: 11px !important;
+  min-height: 11px !important;
+  max-height: 11px !important;
+  margin: 6px auto 2px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  overflow: hidden;
+}
+
+#ally-hp-bar,
+#foe-hp-bar {
+  height: 100% !important;
+  border-radius: 999px;
+  transition: width 0.2s ease-out;
+}
+
+#ally-card .fighter-name,
+#ally-card .fighter-meta,
+#foe-card .fighter-name,
+#foe-card .fighter-meta {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+.story-arena .fighter-card img {
+  width: auto !important;
+  height: auto !important;
+  max-width: 155px;
+  max-height: 145px;
+  object-fit: contain;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0;
+  margin: 10px auto 8px;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.8));
+}
+.arena-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  z-index: 2;
+}
+.arena-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.arena-side {
+  position: relative;
+  min-height: 225px;
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background:
+    linear-gradient(180deg, rgba(6, 12, 22, 0.28) 0%, rgba(6, 12, 22, 0.78) 100%),
+    url("./background/player.png") center / cover no-repeat;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px rgba(2, 6, 23, 0.5);
+}
+
+.arena-side.is-boss {
+  border-color: rgba(248, 113, 113, 0.72);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.25), 0 12px 26px rgba(2, 6, 23, 0.6);
+}
+
+.arena-center-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.arena-side img {
+  width: auto !important;
+  height: auto !important;
+  max-height: 135px;
+  max-width: 150px;
+  object-fit: contain;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 4px auto;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.85));
+}
+
+.arena-side.is-boss img {
+  max-height: 165px;
+  max-width: 185px;
+}
+.arena-vs {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #facc15;
+  text-shadow: 0 2px 10px rgba(250, 204, 21, 0.45), 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+@media (max-width: 768px) {
+  .story-arena {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .arena-center {
+    flex-direction: row;
+  }
+}
+.fx-pop {
+  position: fixed;
+  transform: translate(-50%, -50%) scale(0.8);
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  z-index: 9999;
+  white-space: nowrap;
+  text-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.96),
+    0 0 16px rgba(0, 0, 0, 0.92),
+    -1.5px -1.5px 0 rgba(0, 0, 0, 0.95),
+    1.5px -1.5px 0 rgba(0, 0, 0, 0.95),
+    -1.5px 1.5px 0 rgba(0, 0, 0, 0.95),
+    1.5px 1.5px 0 rgba(0, 0, 0, 0.95);
+  animation: dmgPopFloat 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-pop.dmg,
+.fx-pop.crit,
+.fx-pop.foe-dmg {
+  font-size: 30px;
+  color: #fb923c;
+}
+
+.fx-pop.foe-dmg {
+  color: #f87171;
+}
+
+.fx-pop.heal {
+  font-size: 25px;
+  color: #4ade80;
+}
+
+@keyframes dmgPopFloat {
+  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.65); }
+  20% { opacity: 1; transform: translate(-50%, -65%) scale(1.18); }
+  75% { opacity: 1; transform: translate(-50%, -105%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -130%) scale(0.92); }
+}
+.fx-pop.loot {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.4px;
+  text-align: left;
+  line-height: 1.25;
+  text-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.96),
+    0 0 16px rgba(250, 204, 21, 0.45),
+    -1.5px -1.5px 0 rgba(0, 0, 0, 0.95),
+    1.5px -1.5px 0 rgba(0, 0, 0, 0.95),
+    -1.5px 1.5px 0 rgba(0, 0, 0, 0.95),
+    1.5px 1.5px 0 rgba(0, 0, 0, 0.95);
+}
+@keyframes dmgPopFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -25%) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -65%) scale(1.12);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -105%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -132%) scale(0.94);
+  }
+}
+
+.fx-pop.loot {
+  z-index: 9999;
+  font-size: 25px;
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.4px;
+  text-align: left;
+  line-height: 1.25;
+  animation: dmgPopFloat 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-pop.loot .loot-exp {
+  color: #fef08a;
+  display: block;
+}
+
+.fx-pop.loot .loot-gold {
+  color: #fbbf24;
+  display: block;
+}
     .story-modal-head {
       display: flex;
       justify-content: space-between;
@@ -449,7 +761,274 @@
       border-color: #facc15;
       background: #292314;
     }
+/* Cụm trạng thái Tướng & Tài nguyên kiểu Dark Royal */
+.royal-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 8% 35%, rgba(250, 204, 21, 0.12), transparent 40%),
+    linear-gradient(145deg, rgba(16, 24, 40, 0.96), rgba(8, 12, 22, 0.98));
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 
+.royal-hero-cluster {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 360px;
+}
+
+.royal-hex-badge {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #fbbf24 0%, #92400e 52%, #451a03 100%);
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  padding: 3px;
+  filter: drop-shadow(0 4px 12px rgba(251, 191, 36, 0.28));
+}
+
+.royal-hex-badge span {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 25%, #27272a, #09090b 80%);
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  color: #fde047;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: -0.3px;
+}
+
+.royal-exp-col {
+  flex: 1;
+  min-width: 200px;
+}
+
+.royal-hero-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.royal-hero-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: #f8fafc;
+  letter-spacing: 0.3px;
+}
+
+.royal-exp-pct {
+  font-size: 12px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.royal-exp-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin: 2px 0 6px;
+}
+
+.royal-exp-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  overflow: hidden;
+}
+
+/* Tạo vạch chia khấc nhẹ trên thanh EXP */
+.royal-exp-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(20% - 1px),
+    rgba(2, 6, 23, 0.55) calc(20% - 1px),
+    rgba(2, 6, 23, 0.55) 20%
+  );
+  pointer-events: none;
+}
+
+.royal-exp-fill {
+  background: linear-gradient(90deg, #7c3aed, #38bdf8, #e879f9) !important;
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.5);
+}
+
+.royal-resource-chips {
+  gap: 10px;
+}
+
+.royal-chip-gold {
+  padding: 7px 14px !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.45), rgba(28, 25, 23, 0.9)) !important;
+  border: 1px solid rgba(250, 204, 21, 0.48) !important;
+  color: #fde047 !important;
+}
+
+.royal-chip-kills {
+  padding: 7px 14px !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.45), rgba(15, 23, 42, 0.9)) !important;
+  border: 1px solid rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+}
+
+/* Thanh Chương & Chuỗi đợt đánh (Wave Path) */
+.royal-stage-strip {
+  border-left: none !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(8, 13, 24, 0.96));
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.royal-chapter-box {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(41, 33, 18, 0.92), rgba(18, 15, 10, 0.96));
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.14), 0 4px 12px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.royal-step-btn {
+  background: transparent;
+  border: none;
+  color: #eab308;
+  font-size: 18px;
+  font-weight: 900;
+  padding: 6px 11px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.royal-step-btn:hover:not(:disabled) {
+  background: rgba(250, 204, 21, 0.16);
+  color: #fef08a;
+}
+
+.royal-step-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.royal-chapter-title-wrap {
+  padding: 6px 12px;
+  border-left: 1px solid rgba(212, 175, 55, 0.22);
+  border-right: 1px solid rgba(212, 175, 55, 0.22);
+  max-width: 520px;
+}
+
+.royal-chapter-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.royal-wave-path-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.royal-wave-nodes {
+  display: flex;
+  align-items: center;
+}
+
+.royal-wave-node {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.9);
+  color: #94a3b8;
+}
+
+.royal-wave-node.is-done {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde047;
+}
+
+.royal-wave-node.is-current {
+  transform: scale(1.12);
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+}
+
+.royal-wave-node.is-boss {
+  width: 30px;
+  height: 30px;
+  border-color: rgba(248, 113, 113, 0.75);
+  background: rgba(127, 29, 29, 0.45);
+  color: #fca5a5;
+}
+
+.royal-wave-node.is-boss.is-current {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.35);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+}
+
+.royal-wave-connector {
+  width: 14px;
+  height: 2px;
+  background: rgba(148, 163, 184, 0.3);
+}
+
+.royal-wave-connector.is-done {
+  background: linear-gradient(90deg, #eab308, #facc15);
+}
+
+.royal-wave-pill {
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+  font-weight: 900 !important;
+}
+
+.royal-wave-pill.is-boss-wave {
+  background: rgba(239, 68, 68, 0.18) !important;
+  border-color: rgba(248, 113, 113, 0.65) !important;
+  color: #fca5a5 !important;
+}
     .owned-gear-card img {
       width: 46px;
       height: 46px;
@@ -520,16 +1099,6 @@
       0% { transform: translate(-50%, -50%) scale(0.35); opacity: 1; }
       100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
     }
-
-    .fx-pop {
-      position: fixed;
-      font-size: 17px;
-      font-weight: 900;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
-      transform: translate(-50%, 0);
-      animation: fxPopAnim 0.78s ease-out forwards;
-    }
-
     .fx-pop.dmg { color: #fde047; }
     .fx-pop.crit { color: #fb7185; font-size: 20px; }
     .fx-pop.heal { color: #4ade80; }
@@ -560,32 +1129,55 @@
         <button type="button" id="btn-choose-hero" class="btn btn-hero">🎭 Chọn tướng</button>
         <button type="button" id="btn-open-equip" class="btn btn-equip">🛡️ Trang bị</button>
         <button type="button" id="btn-open-upgrade" class="btn btn-upgrade">⬆️ Cường hóa</button>
+        <button type="button" id="btn-open-shop" class="btn btn-upgrade">🛒 Cửa hàng</button>
         <button type="button" id="next-monster-btn" class="btn">🎲 Quái mới</button>
         <button type="button" id="reset-stage-btn" class="btn">↻ Đánh lại</button>
       </div>
     </div>
 
-    <div class="panel status-strip">
-      <div class="chips">
-        <span class="chip" id="hud-hero-lv" style="color:#7dd3fc;">Tướng Lv.1</span>
-        <span class="chip" id="hud-gold" style="color:#fde047;">Vàng: 0</span>
-        <span class="chip" id="hud-kills" style="color:#86efac;">Đã hạ: 0</span>
+    <div class="panel status-strip royal-status-strip">
+      <div class="royal-hero-cluster">
+        <div class="royal-hex-badge" id="royal-lv-badge">
+          <span id="royal-lv-num">Lv.1</span>
+        </div>
+        <div class="royal-exp-col">
+          <div class="royal-hero-head">
+            <span class="royal-hero-name" id="hud-hero-lv">Tướng Lv.1</span>
+            <span class="royal-exp-pct" id="hud-exp-pct">(0.0%)</span>
+          </div>
+          <div class="royal-exp-meta">
+            <span id="hud-exp-label">EXP 0/100</span>
+          </div>
+          <div class="bar-track royal-exp-track">
+            <div class="exp-fill royal-exp-fill" id="hud-exp-bar"></div>
+          </div>
+        </div>
       </div>
-      <div class="exp-box">
-        <span id="hud-exp-label" style="font-size:12px;font-weight:800;color:#cbd5e1;">EXP 0/100</span>
-        <div class="bar-track"><div class="exp-fill" id="hud-exp-bar"></div></div>
+
+      <div class="chips royal-resource-chips">
+        <span class="chip royal-chip-gold" id="hud-gold">🪙 Vàng: 0</span>
+        <span class="chip royal-chip-kills" id="hud-kills">☠️ Đã hạ: 0</span>
       </div>
     </div>
 
-    <div class="chapter-tabs" id="chapter-tabs"></div>
+    <div class="panel story-line royal-stage-strip">
+      <div class="royal-chapter-box">
+        <button type="button" class="royal-step-btn" id="prev-chapter-btn" title="Chương trước">‹</button>
+        <div class="royal-chapter-title-wrap">
+          <span class="royal-chapter-title" id="story-desc">Đang tải...</span>
+        </div>
+        <button type="button" class="royal-step-btn" id="next-chapter-btn" title="Chương sau">›</button>
+      </div>
 
-    <div class="panel story-line">
-      <span id="story-desc">Đang tải...</span>
-      <span class="wave-pill" id="wave-badge">Đợt 1 / 6</span>
+      <div class="royal-wave-path-wrap">
+        <div class="royal-wave-nodes" id="royal-wave-nodes"></div>
+        <span class="wave-pill royal-wave-pill" id="wave-badge">Đợt 1 / 6</span>
+      </div>
     </div>
 
     <div class="panel">
-      <div class="battle-grid">
+      <div class="panel" style="background: transparent; border: none; padding: 0; box-shadow: none;">
+      <div class="battle-grid story-arena">
         <div class="fighter-card" id="ally-card">
           <div class="fighter-top">
             <span class="tag-lv" id="ally-lv">Lv.1</span>
@@ -625,7 +1217,7 @@
         </button>
 
         <button type="button" class="skill-card" id="sk-2">
-          <div class="skill-name" id="sk-2-title">✨ Kỹ Năng [W]</div>
+          <div class="skill-name" id="sk-2-title">⚡ Lôi Phách [W]</div>
           <div class="skill-sub" id="sk-2-sub">CD 4.0s</div>
           <div class="skill-cd-mask" id="sk-2-cd"></div>
         </button>
@@ -642,8 +1234,18 @@
           <div class="skill-cd-mask" id="sk-4-cd"></div>
         </button>
       </div>
-    </div>
-
+<!-- Ngay sau thẻ đóng </div> của .skills-grid, bên trong .panel trận đấu -->
+<div id="quick-access-bar" style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(148,163,184,0.28);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+    <span style="font-size:12px;font-weight:800;color:#94a3b8;">⚡ Quick Access:</span>
+    <div id="quick-access-slots" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+  </div>
+  <button type="button" id="btn-open-bag-inline" class="btn" style="padding:6px 10px;font-size:12px;">🗂️ Mở Bag Grid</button>
+</div>
+      <div id="quick-bag-bar" style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(148,163,184,0.28);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <span style="font-size:12px;font-weight:800;color:#94a3b8;">🎒 Túi đồ:</span>
+        <div id="quick-bag-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+      </div>
     <div class="panel log-box" id="battle-log">Sẵn sàng chiến đấu! Dùng Q / W / E / R hoặc bấm trực tiếp vào kỹ năng.</div>
   </div>
 
@@ -660,6 +1262,8 @@
   <div class="story-modal-backdrop" id="upgrade-modal" aria-hidden="true">
     <div class="story-modal-card" role="dialog" aria-modal="true">
       <div class="story-modal-head">
+<button type="button" id="btn-open-bag" class="btn">🎒 Túi đồ</button>
+<button type="button" id="btn-open-shop" class="btn btn-upgrade">🛒 Cửa hàng</button>
         <div class="story-modal-title">⬆️ CƯỜNG HÓA TRANG BỊ SỞ HỮU</div>
         <button type="button" id="close-upgrade-modal" class="btn">✕ Đóng</button>
       </div>
@@ -672,14 +1276,357 @@
       </div>
     </div>
   </div>
+<style>
+  .drop-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 22px;
+    z-index: 9600;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    max-width: min(92vw, 380px);
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 2px solid #facc15;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+    color: #f8fafc;
+  }
+  .drop-toast.is-show {
+    display: flex;
+    animation: dropToastIn 0.22s ease-out;
+  }
+  .drop-toast img {
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: rgba(2, 6, 23, 0.75);
+    padding: 4px;
+    border: 1px solid rgba(250, 204, 21, 0.4);
+  }
+  .drop-toast-title {
+    font-size: 13.5px;
+    font-weight: 900;
+    color: #fde047;
+  }
+  .drop-toast-sub {
+    font-size: 12px;
+    color: #e2e8f0;
+    margin-top: 2px;
+  }
+  @keyframes dropToastIn {
+    from { transform: translateY(14px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes rgbBorderFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
 
+/* Khung Header quý tộc có viền RGB chạy mượt */
+.top-bar {
+  position: relative;
+  border-radius: 18px;
+  padding: 14px 18px;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 45%),
+    radial-gradient(circle at 88% 100%, rgba(236, 72, 153, 0.12), transparent 45%),
+    linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(7, 11, 22, 0.98));
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    0 14px 32px rgba(2, 6, 23, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.top-bar::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 19px;
+  padding: 1.5px;
+  background: linear-gradient(
+    90deg,
+    #38bdf8,
+    #a855f7,
+    #f43f5e,
+    #facc15,
+    #22c55e,
+    #38bdf8
+  );
+  background-size: 300% 300%;
+  animation: rgbBorderFlow 7s linear infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.brand {
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  background: linear-gradient(90deg, #fde047, #fb923c, #38bdf8, #e879f9, #fde047);
+  background-size: 250% 250%;
+  animation: rgbBorderFlow 8s linear infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(250, 204, 21, 0.18));
+}
+
+/* Nút trong thanh trên cùng kiểu kính tối + viền sáng RGB khi hover */
+.top-bar .btn,
+.top-bar .nav-link {
+  position: relative;
+  border-radius: 11px;
+  padding: 8px 13px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease, filter 0.16s ease;
+}
+
+.top-bar .btn:hover:not(:disabled),
+.top-bar .nav-link:hover {
+  transform: translateY(-2px);
+  border-color: rgba(250, 204, 21, 0.75);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.5),
+    0 0 14px rgba(56, 189, 248, 0.25),
+    0 0 22px rgba(168, 85, 247, 0.18);
+  filter: brightness(1.08);
+}
+
+/* Điểm nhấn riêng cho từng nhóm nút mà vẫn giữ tông đồng bộ */
+.top-bar .nav-link.btn-primary {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(99, 102, 241, 0.28));
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.top-bar .btn-hero {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(168, 85, 247, 0.24));
+  border-color: rgba(168, 85, 247, 0.5);
+  color: #f3e8ff;
+}
+
+.top-bar .btn-equip {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(236, 72, 153, 0.25));
+  border-color: rgba(244, 114, 182, 0.5);
+  color: #fce7f3;
+}
+
+.top-bar .btn-upgrade {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(234, 179, 8, 0.18));
+  border-color: rgba(250, 204, 21, 0.52);
+  color: #fef08a;
+}
+
+/* Khung chỉ số (Level / Vàng / Đã hạ / EXP) */
+.status-strip {
+  border-radius: 16px;
+  padding: 11px 16px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(9, 14, 26, 0.96));
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.status-strip .chip {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.status-strip .bar-track {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.status-strip .exp-fill {
+  background: linear-gradient(90deg, #38bdf8, #a855f7, #f43f5e);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.45);
+}
+
+/* Dải chọn chương có khung bao bọc rõ ràng */
+.chapter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.88), rgba(9, 13, 24, 0.94));
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 18px rgba(0, 0, 0, 0.3);
+}
+
+.chapter-btn {
+  padding: 7px 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.65);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.chapter-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #f8fafc;
+}
+
+.chapter-btn.active {
+  background: linear-gradient(135deg, #f59e0b, #ef4444, #a855f7);
+  background-size: 200% 200%;
+  animation: rgbBorderFlow 5s ease infinite;
+  color: #fff;
+  border-color: rgba(254, 240, 138, 0.65);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+</style>
+
+<div class="drop-toast" id="story-drop-toast" role="status" aria-live="polite">
+  <img id="story-drop-img" alt="Trang bị rớt" />
+  <div>
+    <div class="drop-toast-title" id="story-drop-title"></div>
+    <div class="drop-toast-sub" id="story-drop-sub"></div>
+  </div>
+</div>
+<div class="story-modal-backdrop" id="shop-modal" aria-hidden="true">
+  <div class="story-modal-card" role="dialog" aria-modal="true">
+    <div class="story-modal-head">
+      <div class="story-modal-title">🛒 CỬA HÀNG VẬT PHẨM & QUY ĐỔI</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="chip" id="shop-gold-pill" style="color:#fde047;">Vàng: 0</span>
+        <button type="button" id="close-shop-modal" class="btn">✕ Đóng</button>
+      </div>
+    </div>
+    <div class="owned-gear-grid" id="shop-items-grid"></div>
+  </div>
+</div>
+<style>
+  .mobile-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+}
+
+.bag-cell {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(2, 6, 23, 0.78);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  cursor: pointer;
+  text-align: center;
+}
+  .bag-cell.is-selected {
+    border-color: #facc15;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
+    background: rgba(41, 35, 20, 0.9);
+  }
+  .bag-cell-qty {
+    position: absolute;
+    right: 6px;
+    bottom: 5px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #fde68a;
+  }
+  .bag-cell-pin {
+    position: absolute;
+    left: 6px;
+    top: 5px;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #0284c7;
+    color: #fff;
+  }
+  .quick-slot-btn {
+  min-width: 150px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(250, 204, 21, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+  .quick-slot-btn.has-item {
+    border-style: solid;
+    border-color: rgba(56, 189, 248, 0.65);
+    background: linear-gradient(180deg, #1e293b, #0f172a);
+    color: #f8fafc;
+  }
+  
+</style>
+
+<div class="story-modal-backdrop" id="bag-grid-modal" aria-hidden="true">
+  <div class="story-modal-card" role="dialog" aria-modal="true">
+    <div class="story-modal-head">
+      <div class="story-modal-title">🎒 TÚI ĐỒ (BAG GRID & QUICK ACCESS)</div>
+      <button type="button" id="close-bag-grid-modal" class="btn">✕ Đóng</button>
+    </div>
+
+    <div class="mobile-bag-grid" id="mobile-bag-grid"></div>
+
+    <div class="upgrade-focus-box" style="margin-top:14px;flex-direction:column;align-items:stretch;gap:10px;">
+      <div id="bag-selected-info" style="font-size:13px;color:#e2e8f0;">
+        Chọn 1 ô vật phẩm ở trên để gắn vào Quick Access hoặc dùng ngay.
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <button type="button" id="bag-pin-slot-1" class="btn">📌 Gắn Ô [1]</button>
+        <button type="button" id="bag-pin-slot-2" class="btn">📌 Gắn Ô [2]</button>
+        <button type="button" id="bag-pin-slot-3" class="btn">📌 Gắn Ô [3]</button>
+        <button type="button" id="bag-use-now-btn" class="btn btn-primary">✨ Dùng ngay</button>
+      </div>
+    </div>
+  </div>
+</div>
   <div class="fx-layer" id="fx-layer"></div>
 
   <!-- Thử nạp cả 2 file nếu tồn tại; nếu thiếu file nào thì script sẽ tự có fallback -->
+
   <script src="./characters.js"></script>
   <script src="./trangbi.js"></script>
   <script src="./equip-drop.js"></script>
   <script src="./equip-hud.js"></script>
+  <script src="./items-shop.js"></script>
   <script src="./story-mode.js"></script>
 </body>
 </html>
