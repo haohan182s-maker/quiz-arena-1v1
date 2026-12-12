@@ -203,3 +203,173 @@ function sortByRarityOrder(list) {
     })
     .map((entry) => entry.item);
 }
+(function attachGachaHudHover() {
+  const tip = document.createElement("div");
+  tip.style.cssText =
+    "position:fixed;z-index:10001;pointer-events:none;max-width:270px;padding:8px 11px;" +
+    "border-radius:10px;background:rgba(9,14,26,0.96);border:1px solid rgba(250,204,21,0.55);" +
+    "box-shadow:0 10px 24px rgba(0,0,0,0.6);color:#f8fafc;font-size:12px;line-height:1.4;display:none;";
+  document.body.appendChild(tip);
+
+  const findCharById = (id) => (Array.isArray(window.CHARACTERS) ? window.CHARACTERS.find((c) => c.id === id) : null);
+
+  document.addEventListener("mouseover", (e) => {
+    const target = e.target.closest("[data-char-id]");
+    const char = target ? findCharById(target.getAttribute("data-char-id")) : null;
+    if (!char) return;
+    const sum = typeof window.getPassiveSummary === "function"
+      ? window.getPassiveSummary(char)
+      : { label: char.effect?.label || "Nội tại", text: "" };
+    tip.innerHTML = `<div style="font-weight:800;color:#fde047;margin-bottom:2px;">✨ ${sum.label}</div><div style="color:#cbd5e1;">${sum.text}</div>`;
+    tip.style.display = "block";
+    tip.style.left = `${Math.min(window.innerWidth - 280, e.clientX + 12)}px`;
+    tip.style.top = `${Math.min(window.innerHeight - 90, e.clientY + 12)}px`;
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (tip.style.display !== "block") return;
+    tip.style.left = `${Math.min(window.innerWidth - 280, e.clientX + 12)}px`;
+    tip.style.top = `${Math.min(window.innerHeight - 90, e.clientY + 12)}px`;
+  });
+
+  document.addEventListener("mouseout", (e) => {
+    if (e.target.closest("[data-char-id]")) tip.style.display = "none";
+  });
+})();
+(function initProPassiveHoverCard() {
+  if (window.__proPassiveHoverReady) return;
+  window.__proPassiveHoverReady = true;
+
+  const tip = document.createElement("div");
+  tip.id = "pro-passive-tooltip";
+  tip.className = "pro-passive-tip";
+  document.body.appendChild(tip);
+
+  const FALLBACK_QUOTES = {
+    nobita: "“Phát bắn chuẩn xác từ khoảng cách không tưởng luôn lật ngược thế cờ.”",
+    doraemon: "“Một chiếc bánh rán nóng hổi đủ xua tan mọi mệt mỏi giữa chiến trường.”",
+    meliodas: "“Càng bị dồn ép, ngọn lửa ma thần trong huyết mạch càng bùng cháy dữ dội.”",
+    aizen: "“Từ lúc bạn bước vào tầm mắt, thực tại đã nằm trong toan tính.”",
+    luffy: "“Cơ thể đàn hồi không thể bẻ gãy — chỉ cần còn đứng vững là còn cơ hội.”",
+    goku: "“Vượt qua giới hạn không phải đích đến, mà là bản năng của kẻ ham đấu.”",
+    beerus: "“Một cái búng tay nhẹ nhàng cũng đủ khiến vạn vật dè chừng.”",
+    saitama: "“Chỉ cần một cú đấm nghiêm túc, mọi định luật đều trở nên thừa thãi.”",
+    gojo: "“Giữa vô hạn khoảng cách, không đòn tấn công nào chạm tới được.”"
+  };
+
+  function getEff(char) {
+    if (!char) return {};
+    return typeof window.resolveCharacterEffect === "function"
+      ? window.resolveCharacterEffect(char)
+      : (char.effect || {});
+  }
+
+  function buildCardHtml(char) {
+    const eff = getEff(char);
+    const name = (eff.label || "Nội tại đặc biệt").toUpperCase();
+    const quote = eff.quote || FALLBACK_QUOTES[char?.id] ||
+      `“Sức mạnh tiềm ẩn của ${char?.shortName || char?.name || "đấu sĩ"} thức tỉnh đúng nhịp giao tranh.”`;
+
+    const lines = [];
+    if (eff.critEveryCombo > 0) {
+      lines.push(
+        `Mỗi <span class="val-gold">${eff.critEveryCombo} đòn/combo</span> kích hoạt chí mạng gây <span class="val-pink">x${eff.critMult || 1.5} sát thương</span>.`
+      );
+    }
+    if (eff.healEveryCombo > 0 && eff.healAmount > 0) {
+      lines.push(
+        `Cứ mỗi <span class="val-gold">${eff.healEveryCombo} đòn/combo</span> hồi phục <span class="val-cyan">+${eff.healAmount} sinh lực</span> cho bản thân.`
+      );
+    }
+    if (eff.damageReduction > 0) {
+      lines.push(
+        `Giảm <span class="val-cyan">${Math.round(eff.damageReduction * 100)}% sát thương</span> gánh chịu khi giao tranh.`
+      );
+    }
+    if (eff.bonusTimeSec > 0) {
+      lines.push(
+        `Tăng thêm <span class="val-gold">+${eff.bonusTimeSec}s</span> nhịp độ / thời gian xử lý.`
+      );
+    }
+    if (eff.scoreMult && Number(eff.scoreMult) !== 1) {
+      lines.push(
+        `Hệ số điểm tích lũy đạt <span class="val-gold">x${eff.scoreMult}</span>.`
+      );
+    }
+    if (!lines.length) {
+      lines.push(`Duy trì trạng thái chiến đấu ổn định trong suốt trận.`);
+    }
+
+    // Chừa sẵn khe PNG: ưu tiên eff.iconImg, nếu chưa có thì để sẵn img ẩn chờ bạn gán PNG sau
+    const pngSrc = String(eff.iconImg || "").trim();
+    const imgHtml = pngSrc
+      ? `<img src="${pngSrc}" alt="${name}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span class="pro-passive-icon-fallback" style="display:none;">✦</span>`
+      : `<img src="" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';" /><span class="pro-passive-icon-fallback">✦</span>`;
+
+    return `
+      <div class="pro-passive-head">
+        <div class="pro-passive-icon-frame">${imgHtml}</div>
+        <div class="pro-passive-title-wrap">
+          <div class="pro-passive-name">${name}</div>
+          <span class="pro-passive-badge">NỘI TẠI • ${char?.shortName || char?.name || ""}</span>
+        </div>
+      </div>
+      <div class="pro-passive-divider"></div>
+      <p class="pro-passive-quote">${quote}</p>
+      <div class="pro-passive-lines">
+        ${lines.map((t) => `<div class="pro-passive-line">${t}</div>`).join("")}
+      </div>
+    `;
+  }
+
+  function positionTip(e) {
+    if (!tip.classList.contains("is-open")) return;
+    const rect = tip.getBoundingClientRect();
+    const pad = 14;
+    let x = (e?.clientX || 0) + pad;
+    let y = (e?.clientY || 0) + pad;
+    if (x + rect.width > window.innerWidth - 10) {
+      x = (e?.clientX || 0) - rect.width - pad;
+    }
+    if (y + rect.height > window.innerHeight - 10) {
+      y = (e?.clientY || 0) - rect.height - pad;
+    }
+    tip.style.left = `${Math.max(8, x)}px`;
+    tip.style.top = `${Math.max(8, y)}px`;
+  }
+
+  function resolveHoveredChar(target) {
+    const idAttr = target.closest("[data-char-id]")?.getAttribute("data-char-id");
+    const roster = window.CHAR_ROSTER_VIEW || window.CHARACTERS || [];
+    if (idAttr) {
+      return roster.find((c) => c.id === idAttr) || null;
+    }
+    const card = target.closest("#roster-grid .card");
+    if (card && card.parentElement) {
+      const idx = Array.from(card.parentElement.children).indexOf(card);
+      return roster[idx] || null;
+    }
+    if (target.closest("#box-a")) return window.selectedA || null;
+    if (target.closest("#box-b")) return window.selectedB || null;
+    return null;
+  }
+
+  document.addEventListener("mouseover", (e) => {
+    const hoverEl = e.target.closest("[data-char-id], #roster-grid .card, #box-a, #box-b");
+    if (!hoverEl) return;
+    const char = resolveHoveredChar(hoverEl);
+    if (!char) return;
+    tip.innerHTML = buildCardHtml(char);
+    tip.classList.add("is-open");
+    positionTip(e);
+  });
+
+  document.addEventListener("mousemove", positionTip);
+
+  document.addEventListener("mouseout", (e) => {
+    const leftEl = e.target.closest("[data-char-id], #roster-grid .card, #box-a, #box-b");
+    if (!leftEl) return;
+    if (e.relatedTarget && leftEl.contains(e.relatedTarget)) return;
+    tip.classList.remove("is-open");
+  });
+})();

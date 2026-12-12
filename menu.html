@@ -40,55 +40,77 @@
       </div>
     </div>
 
-    <!-- THANH MÁU 2 ĐẤU SĨ -->
-    <div class="hud">
-      <div class="center-hud">
-        <div class="vs-badge">VS</div>
-        <div class="hud-btns">
-          <button id="pause-btn" type="button" class="mini-restart" onclick="togglePause()">⏸ Pause</button>
-          <a href="select.html" class="mini-restart" style="text-decoration:none;display:inline-flex;align-items:center;">Đổi nhân vật</a>
-          <button type="button" class="mini-restart" onclick="resetGame()">↻ Restart</button>
-        </div>
+    <!-- THANH ĐIỀU KHIỂN & MÁU 2 ĐẤU SĨ -->
+    <div class="top-control-strip">
+      <div class="hud-btns">
+        <button id="pause-btn" type="button" class="mini-restart" onclick="togglePause()">⏸ Pause</button>
+        <a href="select.html" class="mini-restart" style="text-decoration:none;display:inline-flex;align-items:center;">⇄ Đổi nhân vật</a>
+        <button type="button" class="mini-restart" onclick="resetGame()">↻ Restart</button>
       </div>
+    </div>
 
-      <div class="hp-box">
-        <div class="hp-label">Phe A — <span id="hp-a-text">100</span> HP</div>
-        <div class="hp-bar">
-          <div id="hp-a-bar" class="hp-fill fill-a" style="width: 100%;"></div>
+    <div class="hud">
+      <div class="hp-box hp-left">
+        <div class="hp-avatar-ring ring-a">
+          <img id="hud-avatar-a" src="" alt="Avatar A" />
+        </div>
+        <div class="hp-track-col">
+          <div class="hp-label">Phe A — <span id="hp-a-text">100</span> HP</div>
+          <div class="hp-bar">
+            <div id="hp-a-bar" class="hp-fill fill-a" style="width: 100%;"></div>
+          </div>
         </div>
         <span id="dmg-a" class="dmg-popup dmg-left"></span>
       </div>
 
-      <div class="vs-badge">VS</div>
+      <div class="vs-crest" aria-hidden="true">
+        <span>VS</span>
+      </div>
 
       <div class="hp-box hp-right">
-        <div class="hp-label">Phe B — <span id="hp-b-text">100</span> HP</div>
-        <div class="hp-bar">
-          <div id="hp-b-bar" class="hp-fill fill-b" style="width: 100%;"></div>
+        <div class="hp-track-col">
+          <div class="hp-label">Phe B — <span id="hp-b-text">100</span> HP</div>
+          <div class="hp-bar">
+            <div id="hp-b-bar" class="hp-fill fill-b" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div class="hp-avatar-ring ring-b">
+          <img id="hud-avatar-b" src="" alt="Avatar B" />
         </div>
         <span id="dmg-b" class="dmg-popup dmg-right"></span>
       </div>
     </div>
 
-    <!-- SÂN ĐẤU 2 NHÂN VẬT & LỚP ẢNH HIỆU ỨNG -->
+    <!-- SÂN ĐẤU 2 NHÂN VẬT + VÒNG MA TRẬN / AURA + ICON NỘI TẠI -->
     <div class="fighters-stage">
       <div class="fighter player-a">
-        <img id="char-a-img" class="char-img" src="" alt="Fighter A" />
-        <div class="name-tag">PHE A</div>
+        <div class="fighter-visual">
+          <div class="magic-circle circle-a"></div>
+          <img id="char-a-img" class="char-img" src="" alt="Fighter A" />
+          <div class="name-plate">
+            <div id="name-a-main" class="char-name-label">PHE A</div>
+            <div class="name-tag">PHE A</div>
+          </div>
+        </div>
       </div>
 
       <div class="fighter player-b">
-        <img id="char-b-img" class="char-img" src="" alt="Fighter B" />
-        <div class="name-tag">PHE B</div>
+        <div class="fighter-visual">
+          <div class="magic-circle circle-b"></div>
+          <img id="char-b-img" class="char-img" src="" alt="Fighter B" />
+          <div class="name-plate">
+            <div id="name-b-main" class="char-name-label">PHE B</div>
+            <div class="name-tag">PHE B</div>
+          </div>
+        </div>
       </div>
 
-      <img id=" target-img" class="fx-layer" alt="" />
+      <img id="fx-target-img" class="fx-layer" alt="" />
       <img id="fx-self-img" class="fx-layer fx-layer--self" alt="" />
     </div>
 
     <!-- KHUNG THÔNG BÁO CHIẾN THẮNG -->
     <div id="winner-overlay" class="winner-overlay hidden">
-      
       <div class="winner-box">
         <div id="winner-title" class="winner-title">KẾT THÚC TRẬN ĐẤU!</div>
         <div id="winner-sub" class="winner-sub">Đã phân thắng bại</div>
@@ -125,7 +147,7 @@
       </div>
     </div>
 
-    <!-- KHUNG CÂU HỎI -->
+    <!-- KHUNG CÂU HỎI PHONG CÁCH ĐẤU TƯỚNG -->
     <div class="quiz-panel">
       <div class="timer-wrap">
         <div class="timer-meta">
@@ -153,8 +175,8 @@
 
   <script src="./characters.js"></script>
   <script src="./trangbi.js"></script>
-<script src="./equip-drop.js"></script>
-<script src="./equip-hud.js"></script>
+  <script src="./equip-drop.js"></script>
+  <script src="./equip-hud.js"></script>
   <script src="./quiz-generator.js"></script>
   <script src="./battle-engine.js"></script>
   <script src="./audio-manager.js"></script>
@@ -199,6 +221,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./multiplayer.js"></script>
   <script>
+    (function enhanceAnswerBadgesAndStatus() {
+      const letters = ["A", "B", "C", "D"];
+      const ansBox = document.getElementById("answers-box");
+      if (ansBox && typeof MutationObserver !== "undefined") {
+        const obs = new MutationObserver(() => {
+          const btns = ansBox.querySelectorAll("button.ans-btn");
+          btns.forEach((btn, i) => {
+            if (btn.querySelector(".ans-key-badge")) return;
+            const rawText = btn.textContent.trim();
+            btn.innerHTML = `<span class="ans-txt">${rawText}</span><span class="ans-key-badge">${letters[i] || ""}</span>`;
+          });
+        });
+        obs.observe(ansBox, { childList: true });
+      }
+    })();
+
     (function startArenaAfterScriptLoaded() {
       function boot() {
         const a = window.selectedA || (window.CHARACTERS && window.CHARACTERS[0]);
@@ -208,6 +246,11 @@
         const imgB = document.getElementById("char-b-img");
         if (imgA && a) imgA.src = a.battleImg || a.img;
         if (imgB && b) imgB.src = b.battleImg || b.img;
+
+        const avA = document.getElementById("hud-avatar-a");
+        const avB = document.getElementById("hud-avatar-b");
+        if (avA && a) avA.src = a.img || a.battleImg;
+        if (avB && b) avB.src = b.img || b.battleImg;
 
         const hpAText = document.getElementById("hp-a-text");
         const hpBText = document.getElementById("hp-b-text");
@@ -237,6 +280,81 @@
       } else {
         setTimeout(boot, 50);
       }
+    })();
+
+    (function attachArenaFighterAuraAndPassive() {
+      const AURA_LIST = [
+        "char-aura",
+        "char-aura--beerus",
+        "char-aura--aizen",
+        "char-aura--gojo",
+        "char-aura--goku",
+        "char-aura--luffy",
+        "char-aura--win",
+        "char-aura--saitama",
+        "char-aura--trump",
+        "char-aura--default"
+      ];
+      const KNOWN = ["beerus", "aizen", "gojo", "goku", "luffy", "win", "saitama", "trump"];
+
+      function syncFighter(fighterEl, imgEl, char, sideKey) {
+        if (!fighterEl || !imgEl || !char) return;
+
+        AURA_LIST.forEach((cls) => imgEl.classList.remove(cls));
+        const key = String(char.id || "").toLowerCase();
+        imgEl.classList.add("char-aura", KNOWN.includes(key) ? `char-aura--${key}` : "char-aura--default");
+
+        const avEl = document.getElementById(sideKey === "a" ? "hud-avatar-a" : "hud-avatar-b");
+        const avSrc = char.img || char.battleImg || "";
+        if (avEl && avSrc && avEl.getAttribute("src") !== avSrc) {
+          avEl.src = avSrc;
+        }
+
+        const mainNameEl = document.getElementById(sideKey === "a" ? "name-a-main" : "name-b-main");
+        if (mainNameEl) {
+          mainNameEl.textContent = (char.shortName || char.name || "").toUpperCase();
+        }
+
+        const eff = typeof window.resolveCharacterEffect === "function"
+          ? window.resolveCharacterEffect(char)
+          : (char.effect || {});
+        const iconSrc = eff.iconImg || char.img || "";
+        const title = eff.label || "Nội tại";
+
+        let badge = fighterEl.querySelector(".fighter-passive-badge");
+        if (!badge) {
+          badge = document.createElement("div");
+          badge.className = "fighter-passive-badge";
+          badge.innerHTML = `<div class="badge-frame"><img alt="" /></div><div class="badge-title"></div>`;
+          fighterEl.appendChild(badge);
+        }
+
+        badge.setAttribute("data-char-id", char.id || "");
+        const bImg = badge.querySelector("img");
+        if (bImg && iconSrc && bImg.getAttribute("src") !== iconSrc) {
+          bImg.src = iconSrc;
+          bImg.alt = title;
+        }
+        const bTitle = badge.querySelector(".badge-title");
+        if (bTitle) bTitle.textContent = title;
+      }
+
+      setInterval(() => {
+        const a = window.selectedA || (Array.isArray(window.CHARACTERS) ? window.CHARACTERS[0] : null);
+        const b = window.selectedB || (Array.isArray(window.CHARACTERS) ? window.CHARACTERS[1] : null);
+        syncFighter(
+          document.querySelector(".fighter.player-a"),
+          document.getElementById("char-a-img"),
+          a,
+          "a"
+        );
+        syncFighter(
+          document.querySelector(".fighter.player-b"),
+          document.getElementById("char-b-img"),
+          b,
+          "b"
+        );
+      }, 200);
     })();
   </script>
 </body>

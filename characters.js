@@ -56,6 +56,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Súng không khí",
+      iconImg: "./passive/Nobita.png",
       effectImg: "./aeffect/NobitaNormal.png",
       critImg: "./aeffect/NobitaCrit.png",
       scoreMult: 1.05,
@@ -124,6 +125,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Bánh rán thần lực",
+      iconImg: "./passive/Doraemon.png",
       effectImg: "./aeffect/DoraemonCrit.png",
       critImg: "./aeffect/DoraemonCrit.png",
       scoreMult: 1.1,
@@ -192,6 +194,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Phản đòn ma thần",
+      iconImg: "./passive/Meliodas.png",
       effectImg: "./aeffect/MeliodasNormal.png",
       critImg: "./aeffect/MeliodasCrit.png",
       scoreMult: 1.05,
@@ -226,7 +229,7 @@ window.CHARACTERS = [
         holdMs: 520,
         fadeMs: 420,
         fxType: "normal",
-        fxImg: "./aeffect/AizenCrit.png"
+        fxImg: "./aeffect/AizenNormal.png"
       },
       s2: {
         title: "",
@@ -260,6 +263,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Kính hoa thủy nguyệt",
+      iconImg: "./passive/Aizen.png",
       effectImg: "./aeffect/AizenCrit.png",
       critImg: "./aeffect/AizenCrit.png",
       scoreMult: 1.15,
@@ -328,6 +332,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Cao su siêu bền",
+      iconImg: "./passive/Luffy.png",
       effectImg: "./aeffect/LuffyNormal.png",
       critImg: "./aeffect/LuffyCrit.png",
       scoreMult: 1.05,
@@ -396,6 +401,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Bùng nổ Super Saiyan",
+      iconImg: "./passive/Goku.png",
       effectImg: "./aeffect/GokuNormal.png",
       critImg: "./aeffect/GokuCrit.png",
       scoreMult: 1.05,
@@ -464,6 +470,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Uy quyền Hủy Diệt",
+      iconImg: "./passive/Beerus.png",
       effectImg: "./aeffect/BeerusNormal.png",
       critImg: "./aeffect/BeerusCrit.png",
       scoreMult: 1.08,
@@ -506,7 +513,7 @@ window.CHARACTERS = [
         cdMs: 4000,
         mult: 1.85,
         critChance: 0.45,
-        critMult: 1.9,
+        critMult: 2.9,
         fxScale: 1.5,
         travelMs: 680,
         holdMs: 700,
@@ -520,7 +527,7 @@ window.CHARACTERS = [
         cdMs: 8000,
         mult: 2.6,
         critChance: 0.7,
-        critMult: 2.2,
+        critMult: 4.2,
         healRatio: 0.12,
         fxScale: 2.0,
         travelMs: 800,
@@ -532,6 +539,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Đòn nghiêm túc",
+      iconImg: "./passive/Saitama.png",
       effectImg: "./aeffect/SaitamaNormal.png",
       critImg: "./aeffect/SaitamaCrit.png",
       scoreMult: 1.5,
@@ -600,6 +608,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Vô lượng không xứ",
+      iconImg: "./passive/Gojo.png",
       effectImg: "./aeffect/GojoNormal.png",
       critImg: "./aeffect/GojoCrit.png",
       scoreMult: 1.2,
@@ -668,6 +677,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Bão tốc chiến thắng",
+      iconImg: "./passive/Win.png",
       effectImg: "./aeffect/WinNormal.png",
       critImg: "./aeffect/WinCrit.png",
       scoreMult: 1.12,
@@ -736,6 +746,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Cương lực áp đảo",
+      iconImg: "./passive/Luc.png",
       effectImg: "./aeffect/LucNormal.png",
       critImg: "./aeffect/LucCrit.png",
       scoreMult: 1.15,
@@ -804,6 +815,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Thương thuyết đỉnh cao",
+      iconImg: "./passive/Trump.png",
       effectImg: "./aeffect/TrumpNormal.png",
       critImg: "./aeffect/TrumpCrit.png",
       scoreMult: 1.18,
@@ -872,6 +884,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Tên lửa xuyên vũ trụ",
+      iconImg: "./passive/ElonMusk.png",
       effectImg: "./aeffect/ElonMuskNormal.png",
       critImg: "./aeffect/ElonMuskCrit.png",
       scoreMult: 1.22,
@@ -940,6 +953,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Deadline bất tử",
+      iconImg: "./passive/SinhVienHust.png",
       effectImg: "./aeffect/SinhVienHustNormal.png",
       critImg: "./aeffect/SinhVienHustCrit.png",
       scoreMult: 1.25,
@@ -1008,6 +1022,7 @@ window.CHARACTERS = [
     },
     effect: {
       label: "Giai điệu bùng nổ",
+      iconImg: "./passive/J97.png",
       effectImg: "./aeffect/J97Normal.png",
       critImg: "./aeffect/J97Crit.png",
       scoreMult: 1.15,
@@ -1029,6 +1044,7 @@ window.EFFECT_ASSETS = {
 
 window.DEFAULT_SKILL_EFFECT = {
   label: "Kỹ năng cơ bản (Chưa cập nhật)",
+  iconImg: "",
   effectImg: "",
   critImg: "",
   hitImg: "",
@@ -1076,6 +1092,32 @@ window.resolveCharacterEffect = function resolveCharacterEffect(char, roster) {
   return base;
 };
 
+window.getPassiveSummary = function getPassiveSummary(char, roster) {
+  const eff = typeof window.resolveCharacterEffect === "function"
+    ? window.resolveCharacterEffect(char, roster)
+    : (char?.effect || {});
+  const parts = [];
+  if (eff.critEveryCombo > 0) {
+    parts.push(`Chí mạng mỗi ${eff.critEveryCombo} đòn/combo (x${eff.critMult || 1.5})`);
+  }
+  if (eff.healEveryCombo > 0 && eff.healAmount > 0) {
+    parts.push(`Hồi +${eff.healAmount} HP mỗi ${eff.healEveryCombo} đòn/combo`);
+  }
+  if (eff.damageReduction > 0) {
+    parts.push(`Giảm ${Math.round(eff.damageReduction * 100)}% ST nhận`);
+  }
+  if (eff.bonusTimeSec > 0) {
+    parts.push(`+${eff.bonusTimeSec}s thời gian / ưu thế nhịp`);
+  }
+  if (eff.scoreMult && eff.scoreMult !== 1) {
+    parts.push(`x${eff.scoreMult} điểm`);
+  }
+  return {
+    label: eff.label || "Nội tại cơ bản",
+    text: parts.join(" • ") || "Không có hiệu ứng phụ"
+  };
+};
+
 (function preloadCharacterAssets() {
   if (!Array.isArray(window.CHARACTERS)) return;
 
@@ -1091,6 +1133,7 @@ window.resolveCharacterEffect = function resolveCharacterEffect(char, roster) {
     const eff = window.resolveCharacterEffect(c, window.CHARACTERS);
     pushValid(c.img);
     pushValid(c.battleImg);
+    pushValid(eff.iconImg);
     pushValid(eff.effectImg);
     pushValid(eff.critImg);
     pushValid(eff.hitImg);

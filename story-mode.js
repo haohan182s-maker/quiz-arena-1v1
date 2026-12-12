@@ -504,10 +504,13 @@ function clampHeroHp() {
   let lastFoeHitAt = performance.now();
   const cd = { s1: 0, s2: 0, s3: 0, s4: 0 };
 
-  function buildHero(baseChar) {
+ function buildHero(baseChar) {
     const chars = getCharacterRoster();
     const src = baseChar || chars[0] || DEFAULT_ROSTER_FALLBACK[0];
     const prog = getCharProgress(src.id);
+    const resolvedEffect = typeof window.resolveCharacterEffect === "function"
+      ? window.resolveCharacterEffect(src, chars)
+      : { ...(window.DEFAULT_SKILL_EFFECT || {}), ...(src.effect || {}) };
 
     const catalog = Array.isArray(window.EQUIPMENT_LIST) ? window.EQUIPMENT_LIST : [];
     const byId = new Map(catalog.map((e) => [e.id, e]));
@@ -529,13 +532,15 @@ function clampHeroHp() {
     const lvBonusAtk = (prog.level - 1) * 5;
     const rawHp = Number(src.maxHp) || 240;
     const rawAtk = Number(src.atk) || 32;
+    const baseRed = Math.max(Number(src.damageReduction) || 0, Number(resolvedEffect.damageReduction) || 0);
 
     return {
       ...src,
+      effect: resolvedEffect,
       level: prog.level,
       maxHp: rawHp === 1 ? 1 : Math.max(1, rawHp + addHp + lvBonusHp),
       atk: Math.max(1, rawAtk + addAtk + lvBonusAtk),
-      damageReduction: Math.min(0.75, (Number(src.damageReduction) || 0) + addRed),
+      damageReduction: Math.min(0.75, baseRed + addRed),
       passives,
       equippedItems: items
     };
@@ -1551,9 +1556,12 @@ function showStoryDropBanner(dropRes, dupeGold) {
 
   function triggerSkill(key) {
     const skSet = getHeroSkillSet(hero);
-const skillDef = skSet?.[key];
+    const skillDef = skSet?.[key];
     if (!skillDef || ended || cd[key] > 0) return;
     cd[key] = skillDef.cdMs;
+
+    const eff = hero.effect || {};
+    const allyPos = getCenterPos(document.getElementById("ally-img"), 200, 260);
 
     if (skillDef.fxType === "heal") {
       const heal = Math.max(24, Math.round(hero.maxHp * (skillDef.healRatio || 0.25)));
@@ -1562,17 +1570,21 @@ const skillDef = skSet?.[key];
       heroShield += shd;
       renderAll();
       launchSkillAtFoe(skillDef, 0, false);
-      const allyPos = getCenterPos(document.getElementById("ally-img"), 200, 260);
       spawnFxPop(`+${heal} HP`, "heal", allyPos.x, allyPos.y - 24);
       log(`${hero.name} dùng ${skillDef.label}: hồi +${heal} HP, +${shd} Khiên!`);
       return;
     }
 
     strikes += 1;
-    const isCrit = Math.random() < (skillDef.critChance || 0.2);
-    const critMult = Number(skillDef.critMult) || 1.75;
+    const passiveCritHit =
+      Number(eff.critEveryCombo) > 0 && strikes % Number(eff.critEveryCombo) === 0;
+    const isCrit = passiveCritHit || Math.random() < (skillDef.critChance || 0.2);
+    const critMult = passiveCritHit
+      ? Math.max(Number(skillDef.critMult) || 1.75, Number(eff.critMult) || 1.75)
+      : (Number(skillDef.critMult) || 1.75);
+
     const effectiveAtk = Math.max(1, hero.atk + waveAtkFlat);
-let dmg = Math.round(effectiveAtk * (skillDef.mult || 1.0) * (isCrit ? critMult * 0.72 : 1));
+    let dmg = Math.round(effectiveAtk * (skillDef.mult || 1.0) * (isCrit ? critMult * 0.72 : 1));
 
     if (isCrit && hero.passives.has("cosmos_overdrive")) dmg += Math.round(hero.atk * 0.15);
     if (strikes % 2 === 0 && hero.passives.has("thunder_step")) dmg += Math.round(monster.maxHp * 0.08);
@@ -1580,6 +1592,25 @@ let dmg = Math.round(effectiveAtk * (skillDef.mult || 1.0) * (isCrit ? critMult 
       heroHp = Math.min(hero.maxHp, heroHp + Math.max(20, Math.round(hero.maxHp * skillDef.healRatio)));
     }
     if (hero.passives.has("aegis_ward") && strikes % 3 === 0) heroShield += Math.round(hero.maxHp * 0.18);
+
+    const extraNotes = [];
+    if (passiveCritHit && eff.label) {
+      extraNotes.push(`⚡ ${eff.label}`);
+    }
+
+    if (Number(eff.healEveryCombo) > 0 && Number(eff.healAmount) > 0 && strikes % Number(eff.healEveryCombo) === 0) {
+      const pHeal = Math.round(Number(eff.healAmount));
+      heroHp = Math.min(hero.maxHp, heroHp + pHeal);
+      spawnFxPop(`+${pHeal} HP`, "heal", allyPos.x, allyPos.y - 52);
+      extraNotes.push(`+${pHeal} HP (${eff.label || "Nội tại"})`);
+    }
+
+    if (Number(eff.bonusTimeSec) > 0) {
+      const cdCutMs = Math.round(Number(eff.bonusTimeSec) * 250);
+      ["s1", "s2", "s3", "s4"].forEach((k) => {
+        if (k !== key && cd[k] > 0) cd[k] = Math.max(0, cd[k] - cdCutMs);
+      });
+    }
 
     monsterHp = Math.max(0, monsterHp - dmg);
     pulseCard("foe-card");
@@ -1589,10 +1620,10 @@ let dmg = Math.round(effectiveAtk * (skillDef.mult || 1.0) * (isCrit ? critMult 
     if (monsterHp <= 0) {
       onWinMonster();
     } else {
-      log(`${hero.name} dùng ${skillDef.label} gây ${dmg} ST lên ${monster.name}.`);
+      const noteStr = extraNotes.length ? ` [${extraNotes.join(" • ")}]` : "";
+      log(`${hero.name} dùng ${skillDef.label} gây ${dmg} ST lên ${monster.name}.${noteStr}`);
     }
   }
-
   function foeAttack() {
     if (ended) return;
     foeAttackCount += 1;

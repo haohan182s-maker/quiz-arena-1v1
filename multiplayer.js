@@ -27,9 +27,10 @@
     nextTurnTimer: null
   };
 
-  const MP_MYTHICAL_STATE = {
-    a: { shield: 0, strikes: 0, rebirthUsed: false },
-    b: { shield: 0, strikes: 0, rebirthUsed: false }
+  // Trạng thái nội tại & trang bị Mythical cho cả 2 phe
+  const MP_PASSIVE_RUNTIME = {
+    a: { shield: 0, strikes: 0, rebirthUsed: false, healTick: 0 },
+    b: { shield: 0, strikes: 0, rebirthUsed: false, healTick: 0 }
   };
 
   function getSupabaseClient() {
@@ -105,16 +106,20 @@
       }
     });
 
+    const resolvedCharEff =
+      typeof window.resolveCharacterEffect === "function"
+        ? window.resolveCharacterEffect(baseChar)
+        : (baseChar.effect || {});
+
     const baseMaxHp = Number(baseChar.maxHp) || 100;
     const baseAtk = Number(baseChar.atk) || 20;
-    const baseEff = baseChar.effect || {};
 
-    const finalCritMult = Number(((Number(baseEff.critMult) || 1.5) + addCritMult).toFixed(2));
+    const finalCritMult = Number(((Number(resolvedCharEff.critMult) || 1.5) + addCritMult).toFixed(2));
     const finalDmgRed = Math.min(
       0.8,
-      Number(((Number(baseEff.damageReduction) || 0) + addDmgRed).toFixed(3))
+      Number(((Number(resolvedCharEff.damageReduction) || 0) + addDmgRed).toFixed(3))
     );
-    const finalBonusTime = Number(((Number(baseEff.bonusTimeSec) || 0) + addBonusTime).toFixed(2));
+    const finalBonusTime = Number(((Number(resolvedCharEff.bonusTimeSec) || 0) + addBonusTime).toFixed(2));
 
     return {
       ...baseChar,
@@ -124,7 +129,7 @@
       equippedItems,
       passives,
       effect: {
-        ...baseEff,
+        ...resolvedCharEff,
         critMult: finalCritMult,
         damageReduction: finalDmgRed,
         bonusTimeSec: finalBonusTime
@@ -142,26 +147,28 @@
     return new Set(list.map((p) => p?.key).filter(Boolean));
   }
 
-  function resetMpMythicalState() {
+  function resetMpPassiveRuntime() {
     ["a", "b"].forEach((side) => {
       const fighter = side === "a" ? selectedA : selectedB;
       const keys = getSideMythicalKeys(side);
       const maxHp = Math.max(1, Number(fighter?.maxHp) || 100);
-      MP_MYTHICAL_STATE[side] = {
+      MP_PASSIVE_RUNTIME[side] = {
         shield: keys.has("aegis_ward") ? Math.round(maxHp * 0.18) : 0,
         strikes: 0,
-        rebirthUsed: false
+        rebirthUsed: false,
+        healTick: 0
       };
     });
   }
 
-  function applyMpMythicalDefenseAndRebirth(targetSide, incomingDmg) {
-    const st = MP_MYTHICAL_STATE[targetSide] || { shield: 0, strikes: 0, rebirthUsed: false };
+  function applyMpDefenseAndRebirth(targetSide, incomingDmg) {
+    const st = MP_PASSIVE_RUNTIME[targetSide] || { shield: 0, strikes: 0, rebirthUsed: false, healTick: 0 };
     const fighter = targetSide === "a" ? selectedA : selectedB;
     const maxHp = Math.max(1, Number(fighter?.maxHp) || 100);
     const keys = getSideMythicalKeys(targetSide);
 
-    let dmgLeft = Math.max(0, Number(incomingDmg) || 0);
+    const dmgRed = Math.min(0.8, Math.max(0, Number(fighter?.effect?.damageReduction || 0)));
+    let dmgLeft = Math.max(0, Math.round(Number(incomingDmg || 0) * (1 - dmgRed)));
     let absorbed = 0;
 
     if (st.shield > 0 && dmgLeft > 0) {
@@ -186,19 +193,37 @@
     return { absorbed, revivedAmount, actualHpLost: dmgLeft };
   }
 
-  function advanceMpMythicalAttackerShield(attackerSide) {
-    const st = MP_MYTHICAL_STATE[attackerSide];
+  function advanceMpAttackerPassives(attackerSide, currentResultHealed = 0) {
+    const st = MP_PASSIVE_RUNTIME[attackerSide];
     const fighter = attackerSide === "a" ? selectedA : selectedB;
-    if (!st || !fighter) return 0;
+    if (!st || !fighter) return { addedShield: 0, passiveHealed: 0 };
 
     st.strikes += 1;
+    st.healTick += 1;
+
     const keys = getSideMythicalKeys(attackerSide);
+    let addedShield = 0;
     if (keys.has("aegis_ward") && st.strikes % 3 === 0) {
-      const addShield = Math.max(1, Math.round((Number(fighter.maxHp) || 100) * 0.18));
-      st.shield += addShield;
-      return addShield;
+      addedShield = Math.max(1, Math.round((Number(fighter.maxHp) || 100) * 0.18));
+      st.shield += addedShield;
     }
-    return 0;
+
+    // Hỗ trợ nội tại hồi máu theo chu kỳ nếu không tính trùng với kết quả đòn đánh
+    let passiveHealed = 0;
+    const eff = fighter.effect || {};
+    if (
+      currentResultHealed <= 0 &&
+      Number(eff.healEveryCombo) > 0 &&
+      Number(eff.healAmount) > 0 &&
+      st.healTick % Number(eff.healEveryCombo) === 0
+    ) {
+      passiveHealed = Number(eff.healAmount);
+      const maxHp = Number(fighter.maxHp) || 100;
+      if (attackerSide === "a") hpA = Math.min(maxHp, hpA + passiveHealed);
+      else hpB = Math.min(maxHp, hpB + passiveHealed);
+    }
+
+    return { addedShield, passiveHealed };
   }
 
   function generateRoomCode() {
@@ -246,28 +271,10 @@
   function injectMultiplayerBar() {
     if (document.getElementById("mp-lobby-bar")) return;
     const arena = document.querySelector(".arena");
-    const hud = document.querySelector(".hud");
-    if (!arena || !hud) return;
+    if (!arena || !arena.parentNode) return;
 
     const bar = document.createElement("div");
     bar.id = "mp-lobby-bar";
-    bar.style.cssText = [
-      "position:relative",
-      "z-index:30",
-      "display:flex",
-      "flex-wrap:wrap",
-      "align-items:center",
-      "justify-content:space-between",
-      "gap:8px",
-      "padding:8px 16px",
-      "margin:8px 16px 0",
-      "border-radius:10px",
-      "background:rgba(15, 23, 42, 0.88)",
-      "border:1px solid rgba(250, 204, 21, 0.45)",
-      "color:#f8fafc",
-      "font-size:12px"
-    ].join(";");
-
     bar.innerHTML = `
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <strong style="color:#ffd166;">🌐 ONLINE 1V1</strong>
@@ -280,7 +287,7 @@
       <div id="mp-status-text" style="font-weight:600;color:#cbd5e1;">Chế độ hiện tại: Đấu máy (Offline)</div>
     `;
 
-    arena.insertBefore(bar, hud);
+    arena.parentNode.insertBefore(bar, arena);
 
     document.getElementById("mp-create-btn").onclick = createRoom;
     document.getElementById("mp-join-btn").onclick = () => {
@@ -337,7 +344,7 @@
 
     hpA = (charA && charA.maxHp) || 100;
     hpB = (charB && charB.maxHp) || 100;
-    resetMpMythicalState();
+    resetMpPassiveRuntime();
 
     if (typeof updateHP === "function") updateHP();
     if (typeof preloadFighterEffects === "function") {
@@ -492,7 +499,7 @@
 
     if (typeof selectedA !== "undefined" && selectedA) hpA = selectedA.maxHp || 100;
     if (typeof selectedB !== "undefined" && selectedB) hpB = selectedB.maxHp || 100;
-    resetMpMythicalState();
+    resetMpPassiveRuntime();
 
     if (typeof updateHP === "function") updateHP();
     if (typeof setDisabled === "function") setDisabled(true);
@@ -825,8 +832,11 @@
       });
     }
 
+    const activeFighter = MP_STATE.role === "host" ? selectedA : selectedB;
+    const baseMs = typeof QUESTION_TIME_MS !== "undefined" ? Number(QUESTION_TIME_MS) : 20000;
+    const bonusMs = Math.max(0, Number(activeFighter?.effect?.bonusTimeSec || 0)) * 1000;
     if (typeof startTimer === "function") {
-      startTimer(typeof QUESTION_TIME_MS !== "undefined" ? QUESTION_TIME_MS : 20000);
+      startTimer(baseMs + bonusMs);
     }
   }
 
@@ -885,8 +895,8 @@
           })
         : { dmg: attacker?.atk || 25, healed: 0, gainedScore: rawScore, isCrit: false, label: "" };
 
-    const defenseInfo = applyMpMythicalDefenseAndRebirth(defenderSide, result.dmg);
-    const addedShield = advanceMpMythicalAttackerShield(side);
+    const defenseInfo = applyMpDefenseAndRebirth(defenderSide, result.dmg);
+    const extraInfo = advanceMpAttackerPassives(side, result.healed || 0);
 
     if (isSideA) {
       if (MP_STATE.role === "host") currentScore += result.gainedScore;
@@ -903,7 +913,7 @@
       if (result.isCrit) sfx.crit(attacker?.id);
       else if (isMe) sfx.hit(attacker?.id);
       else sfx.hurt();
-      if (result.healed > 0 || defenseInfo.revivedAmount > 0) {
+      if (result.healed > 0 || extraInfo.passiveHealed > 0 || defenseInfo.revivedAmount > 0) {
         setTimeout(() => sfx.heal(), 160);
       }
     }
@@ -924,14 +934,16 @@
 
     if (logEl) {
       const notes = [];
+      if (result.label) notes.push(result.label);
       if (result.isCrit) notes.push("CHÍ MẠNG!");
       if (defenseInfo.absorbed > 0) notes.push(`Khiên chặn ${defenseInfo.absorbed} ST`);
       if (defenseInfo.revivedAmount > 0) {
         notes.push(`${defender.shortName} Niết Bàn hồi +${defenseInfo.revivedAmount} HP`);
       }
-      if (addedShield > 0) notes.push(`${attacker.shortName} nhận +${addedShield} Khiên`);
+      if (extraInfo.addedShield > 0) notes.push(`${attacker.shortName} nhận +${extraInfo.addedShield} Khiên`);
+      if (extraInfo.passiveHealed > 0) notes.push(`${attacker.shortName} hồi +${extraInfo.passiveHealed} HP`);
 
-      logEl.textContent = `${attacker.shortName} trả lời nhanh hơn! Gây ${result.dmg} sát thương${
+      logEl.textContent = `${attacker.shortName} ra đòn! Gây ${defenseInfo.actualHpLost} sát thương${
         notes.length ? ` [${notes.join(" • ")}]` : ""
       }`;
     }

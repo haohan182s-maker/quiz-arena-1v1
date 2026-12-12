@@ -18,7 +18,35 @@
       color: #f8fafc;
       padding: 24px 16px 48px;
     }
-
+    .pro-passive-icon-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: -webkit-optimize-contrast;
+}
+.char-hover-tooltip {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  max-width: 280px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(9, 14, 26, 0.96);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.45;
+  display: none;
+}
+.char-hover-tooltip .t-title {
+  font-weight: 800;
+  color: #fde047;
+  margin-bottom: 3px;
+}
+.char-hover-tooltip .t-sub {
+  color: #cbd5e1;
+}
     .wrap {
       max-width: 1040px;
       margin: 0 auto;
@@ -257,7 +285,129 @@
       margin-bottom: 18px;
       font-weight: 600;
     }
+.pro-passive-tip {
+  position: fixed;
+  z-index: 10050;
+  pointer-events: none;
+  width: min(360px, calc(100vw - 24px));
+  display: none;
+  padding: 13px 15px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 15% 12%, rgba(168, 85, 247, 0.16), transparent 48%),
+    linear-gradient(180deg, #151729 0%, #0a0c16 100%);
+  border: 2px solid #c99b49;
+  box-shadow:
+    0 0 0 2px #261a0b,
+    inset 0 0 0 1px rgba(246, 211, 123, 0.24),
+    0 18px 42px rgba(0, 0, 0, 0.78);
+  color: #e2e8f0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
 
+.pro-passive-tip.is-open {
+  display: block;
+}
+
+.pro-passive-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pro-passive-icon-frame {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1.5px solid #d4a853;
+  background: radial-gradient(circle at 50% 35%, rgba(139, 92, 246, 0.35), rgba(15, 23, 42, 0.95));
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.7), 0 0 12px rgba(212, 168, 83, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pro-passive-icon-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pro-passive-icon-fallback {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.pro-passive-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.pro-passive-name {
+  font-size: 15.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #f6d37b;
+  text-shadow: 0 1px 8px rgba(246, 211, 123, 0.25);
+  line-height: 1.2;
+}
+
+.pro-passive-badge {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #e9d5ff;
+  background: rgba(88, 28, 135, 0.45);
+  border: 1px solid rgba(192, 132, 252, 0.5);
+}
+
+.pro-passive-divider {
+  height: 1px;
+  margin: 10px 0;
+  background: linear-gradient(90deg, transparent, rgba(212, 168, 83, 0.65), transparent);
+}
+
+.pro-passive-quote {
+  margin: 0 0 9px;
+  font-style: italic;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.pro-passive-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.2px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.pro-passive-line .val-gold {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.pro-passive-line .val-cyan {
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.pro-passive-line .val-pink {
+  color: #f472b6;
+  font-weight: 700;
+}
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -661,7 +811,50 @@ function sortByRarityOrder(list) {
       }
       return clean;
     }
+(function attachSelectHoverPassives() {
+  const tip = document.createElement("div");
+  tip.className = "char-hover-tooltip";
+  document.body.appendChild(tip);
 
+  function showTip(char, e) {
+    if (!char) return;
+    const sum = typeof window.getPassiveSummary === "function"
+      ? window.getPassiveSummary(char)
+      : { label: char.effect?.label || "Nội tại", text: "" };
+    tip.innerHTML = `<div class="t-title">✨ ${sum.label}</div><div class="t-sub">${sum.text}</div>`;
+    tip.style.display = "block";
+    moveTip(e);
+  }
+
+  function moveTip(e) {
+    if (tip.style.display !== "block") return;
+    const pad = 14;
+    const x = Math.min(window.innerWidth - tip.offsetWidth - 10, (e?.clientX || 0) + pad);
+    const y = Math.min(window.innerHeight - tip.offsetHeight - 10, (e?.clientY || 0) + pad);
+    tip.style.left = `${Math.max(8, x)}px`;
+    tip.style.top = `${Math.max(8, y)}px`;
+  }
+
+  function hideTip() {
+    tip.style.display = "none";
+  }
+
+  document.addEventListener("mouseover", (e) => {
+    const card = e.target.closest("#roster-grid .card");
+    if (card) {
+      const idx = Array.from(card.parentElement.children).indexOf(card);
+      const list = window.CHAR_ROSTER_VIEW || window.CHARACTERS || [];
+      if (list[idx]) { showTip(list[idx], e); return; }
+    }
+    if (e.target.closest("#box-a") && window.selectedA) { showTip(window.selectedA, e); return; }
+    if (e.target.closest("#box-b") && window.selectedB) { showTip(window.selectedB, e); return; }
+  });
+
+  document.addEventListener("mousemove", moveTip);
+  document.addEventListener("mouseout", (e) => {
+    if (e.target.closest("#roster-grid .card, #box-a, #box-b")) hideTip();
+  });
+})();
     function isValidAssetUrl(url) {
       const s = String(url || "").trim();
       if (!s) return false;
@@ -1133,6 +1326,143 @@ window.CHAR_ROSTER_VIEW = chars;
     }
 
     document.getElementById("btn-rates")?.addEventListener("click", openRatesModal);
+    (function initProPassiveHoverCard() {
+  if (window.__proPassiveHoverReady) return;
+  window.__proPassiveHoverReady = true;
+
+  const tip = document.createElement("div");
+  tip.id = "pro-passive-tooltip";
+  tip.className = "pro-passive-tip";
+  document.body.appendChild(tip);
+
+  const FALLBACK_QUOTES = {
+    nobita: "“Phát bắn chuẩn xác từ khoảng cách không tưởng luôn lật ngược thế cờ.”",
+    doraemon: "“Một chiếc bánh rán nóng hổi đủ xua tan mọi mệt mỏi giữa chiến trường.”",
+    meliodas: "“Càng bị dồn ép, ngọn lửa ma thần trong huyết mạch càng bùng cháy dữ dội.”",
+    aizen: "“Từ lúc bạn bước vào tầm mắt, thực tại đã nằm trong toan tính.”",
+    luffy: "“Cơ thể đàn hồi không thể bẻ gãy — chỉ cần còn đứng vững là còn cơ hội.”",
+    goku: "“Vượt qua giới hạn không phải đích đến, mà là bản năng của kẻ ham đấu.”",
+    beerus: "“Một cái búng tay nhẹ nhàng cũng đủ khiến vạn vật dè chừng.”",
+    saitama: "“Chỉ cần một cú đấm nghiêm túc, mọi định luật đều trở nên thừa thãi.”",
+    gojo: "“Giữa vô hạn khoảng cách, không đòn tấn công nào chạm tới được.”"
+  };
+
+  function getEff(char) {
+    if (!char) return {};
+    return typeof window.resolveCharacterEffect === "function"
+      ? window.resolveCharacterEffect(char)
+      : (char.effect || {});
+  }
+
+  function buildCardHtml(char) {
+    const eff = getEff(char);
+    const name = (eff.label || "Nội tại đặc biệt").toUpperCase();
+    const quote = eff.quote || FALLBACK_QUOTES[char?.id] ||
+      `“Sức mạnh tiềm ẩn của ${char?.shortName || char?.name || "đấu sĩ"} thức tỉnh đúng nhịp giao tranh.”`;
+
+    const lines = [];
+    if (eff.critEveryCombo > 0) {
+      lines.push(
+        `Mỗi <span class="val-gold">${eff.critEveryCombo} đòn/combo</span> kích hoạt chí mạng gây <span class="val-pink">x${eff.critMult || 1.5} sát thương</span>.`
+      );
+    }
+    if (eff.healEveryCombo > 0 && eff.healAmount > 0) {
+      lines.push(
+        `Cứ mỗi <span class="val-gold">${eff.healEveryCombo} đòn/combo</span> hồi phục <span class="val-cyan">+${eff.healAmount} sinh lực</span> cho bản thân.`
+      );
+    }
+    if (eff.damageReduction > 0) {
+      lines.push(
+        `Giảm <span class="val-cyan">${Math.round(eff.damageReduction * 100)}% sát thương</span> gánh chịu khi giao tranh.`
+      );
+    }
+    if (eff.bonusTimeSec > 0) {
+      lines.push(
+        `Tăng thêm <span class="val-gold">+${eff.bonusTimeSec}s</span> nhịp độ / thời gian xử lý.`
+      );
+    }
+    if (eff.scoreMult && Number(eff.scoreMult) !== 1) {
+      lines.push(
+        `Hệ số điểm tích lũy đạt <span class="val-gold">x${eff.scoreMult}</span>.`
+      );
+    }
+    if (!lines.length) {
+      lines.push(`Duy trì trạng thái chiến đấu ổn định trong suốt trận.`);
+    }
+
+    // Chừa sẵn khe PNG: ưu tiên eff.iconImg, nếu chưa có thì để sẵn img ẩn chờ bạn gán PNG sau
+    const pngSrc = String(eff.iconImg || "").trim();
+    const imgHtml = pngSrc
+      ? `<img src="${pngSrc}" alt="${name}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span class="pro-passive-icon-fallback" style="display:none;">✦</span>`
+      : `<img src="" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';" /><span class="pro-passive-icon-fallback">✦</span>`;
+
+    return `
+      <div class="pro-passive-head">
+        <div class="pro-passive-icon-frame">${imgHtml}</div>
+        <div class="pro-passive-title-wrap">
+          <div class="pro-passive-name">${name}</div>
+          <span class="pro-passive-badge">NỘI TẠI • ${char?.shortName || char?.name || ""}</span>
+        </div>
+      </div>
+      <div class="pro-passive-divider"></div>
+      <p class="pro-passive-quote">${quote}</p>
+      <div class="pro-passive-lines">
+        ${lines.map((t) => `<div class="pro-passive-line">${t}</div>`).join("")}
+      </div>
+    `;
+  }
+
+  function positionTip(e) {
+    if (!tip.classList.contains("is-open")) return;
+    const rect = tip.getBoundingClientRect();
+    const pad = 14;
+    let x = (e?.clientX || 0) + pad;
+    let y = (e?.clientY || 0) + pad;
+    if (x + rect.width > window.innerWidth - 10) {
+      x = (e?.clientX || 0) - rect.width - pad;
+    }
+    if (y + rect.height > window.innerHeight - 10) {
+      y = (e?.clientY || 0) - rect.height - pad;
+    }
+    tip.style.left = `${Math.max(8, x)}px`;
+    tip.style.top = `${Math.max(8, y)}px`;
+  }
+
+  function resolveHoveredChar(target) {
+    const idAttr = target.closest("[data-char-id]")?.getAttribute("data-char-id");
+    const roster = window.CHAR_ROSTER_VIEW || window.CHARACTERS || [];
+    if (idAttr) {
+      return roster.find((c) => c.id === idAttr) || null;
+    }
+    const card = target.closest("#roster-grid .card");
+    if (card && card.parentElement) {
+      const idx = Array.from(card.parentElement.children).indexOf(card);
+      return roster[idx] || null;
+    }
+    if (target.closest("#box-a")) return window.selectedA || null;
+    if (target.closest("#box-b")) return window.selectedB || null;
+    return null;
+  }
+
+  document.addEventListener("mouseover", (e) => {
+    const hoverEl = e.target.closest("[data-char-id], #roster-grid .card, #box-a, #box-b");
+    if (!hoverEl) return;
+    const char = resolveHoveredChar(hoverEl);
+    if (!char) return;
+    tip.innerHTML = buildCardHtml(char);
+    tip.classList.add("is-open");
+    positionTip(e);
+  });
+
+  document.addEventListener("mousemove", positionTip);
+
+  document.addEventListener("mouseout", (e) => {
+    const leftEl = e.target.closest("[data-char-id], #roster-grid .card, #box-a, #box-b");
+    if (!leftEl) return;
+    if (e.relatedTarget && leftEl.contains(e.relatedTarget)) return;
+    tip.classList.remove("is-open");
+  });
+})();
   </script>
 </body>
 </html>
