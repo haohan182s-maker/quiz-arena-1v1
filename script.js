@@ -665,8 +665,16 @@ function openCharacterSelect() {
 function getDifficultyMult() {
   return gameDifficulty === "hard" ? 2 : 1;
 }
-
+function updateTimerPreviewByDifficulty() {
+  const ms = getQuestionTimeMs();
+  if (timerText) timerText.textContent = `${(ms / 1000).toFixed(1)}s`;
+  if (timerFill) {
+    timerFill.style.width = "100%";
+    timerFill.classList.remove("danger");
+  }
+}
 function setDifficulty(mode) {
+  updateTimerPreviewByDifficulty();
   gameDifficulty = mode === "hard" ? "hard" : "easy";
   window.gameDifficulty = gameDifficulty;
   window.currentDifficulty = gameDifficulty;
@@ -1152,7 +1160,14 @@ function rewardGachaAfterMatch(won, score = 0, maxCombo = 0, difficulty = "easy"
     return null;
   }
 }
-
+function getQuestionTimeMs() {
+  const diff = typeof gameDifficulty !== "undefined" ? gameDifficulty : "easy";
+  if (typeof window.getTimeLimitByDifficulty === "function") {
+    return window.getTimeLimitByDifficulty(diff);
+  }
+  // Mặc định: Dễ = 10000ms (10s), Khó = 15000ms (15s) -> đổi số tùy ý
+  return diff === "hard" ? 15000 : 10000;
+}
 function renderQuestion() {
   isLocked = false;
   isPaused = false;
@@ -1196,7 +1211,7 @@ function renderQuestion() {
     });
   }
 
-  startTimer(QUESTION_TIME_MS);
+  startTimer(getQuestionTimeMs());
 }
 
 window.BATTLE_TIMERS = window.BATTLE_TIMERS || {

@@ -55,6 +55,23 @@
           <img id="hud-avatar-a" src="" alt="Avatar A" />
         </div>
         <div class="hp-track-col">
+          <!-- Trong hp-track-col của Phe A -->
+<div class="vital-bars-row">
+            <div class="vital-slot">
+              <div class="vital-meta">
+                <span class="mp-tag">MP</span>
+                <span id="mp-b-text">0/100</span>
+              </div>
+              <div class="mp-bar"><div id="mp-b-bar" class="mp-fill"></div></div>
+            </div>
+            <div class="vital-slot">
+              <div class="vital-meta">
+                <span class="rage-tag">NỘ</span>
+                <span id="rage-b-text">0/100</span>
+              </div>
+              <div class="rage-bar"><div id="rage-b-bar" class="rage-fill"></div></div>
+            </div>
+          </div>
           <div class="hp-label">Phe A — <span id="hp-a-text">100</span> HP</div>
           <div class="hp-bar">
             <div id="hp-a-bar" class="hp-fill fill-a" style="width: 100%;"></div>
@@ -69,6 +86,23 @@
 
       <div class="hp-box hp-right">
         <div class="hp-track-col">
+         
+<div class="vital-bars-row">
+  <div class="vital-slot">
+    <div class="vital-meta">
+      <span class="mp-tag">MP</span>
+      <span id="mp-a-text">0/100</span>
+    </div>
+    <div class="mp-bar"><div id="mp-a-bar" class="mp-fill"></div></div>
+  </div>
+  <div class="vital-slot">
+    <div class="vital-meta">
+      <span class="rage-tag">NỘ</span>
+      <span id="rage-a-text">0/100</span>
+    </div>
+    <div class="rage-bar"><div id="rage-a-bar" class="rage-fill"></div></div>
+  </div>
+</div>
           <div class="hp-label">Phe B — <span id="hp-b-text">100</span> HP</div>
           <div class="hp-bar">
             <div id="hp-b-bar" class="hp-fill fill-b" style="width: 100%;"></div>
@@ -182,6 +216,315 @@
   <script src="./audio-manager.js"></script>
   <script src="./fx-renderer.js"></script>
   <script>
+(function initManaRagePassiveCombat() {
+  const MAX_MP = 100;
+  const MAX_RAGE = 100;
+  const PASSIVE_MANA_COST = 50;
+  const MP_GAIN_ON_HIT = 25;
+  const MP_GAIN_ON_HURT = 15;
+  const RAGE_GAIN_ON_HIT = 35;
+  const RAGE_GAIN_ON_HURT = 25;
+  const CRIT_MULTIPLIER = 1.75;
+
+  const state = {
+    a: { mp: 0, rage: 0, critArmed: false, lastHp: null },
+    b: { mp: 0, rage: 0, critArmed: false, lastHp: null }
+  };
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function getControllableSide() {
+    const mp = window.MULTIPLAYER;
+    if (mp && mp.active) {
+      return mp.role === "host" ? "a" : "b";
+    }
+    return "a";
+  }
+
+  function isBotSide(side) {
+    const mp = window.MULTIPLAYER;
+    return (!mp || !mp.active) && side === "b";
+  }
+
+  function renderVitals() {
+    ["a", "b"].forEach((side) => {
+      const s = state[side];
+      const mpText = document.getElementById(`mp-${side}-text`);
+      const mpBar = document.getElementById(`mp-${side}-bar`);
+      const rageText = document.getElementById(`rage-${side}-text`);
+      const rageBar = document.getElementById(`rage-${side}-bar`);
+
+      if (mpText) mpText.textContent = `${s.mp}/${MAX_MP}`;
+      if (mpBar) mpBar.style.width = `${(s.mp / MAX_MP) * 100}%`;
+
+      if (rageText) {
+        rageText.textContent = s.rage >= MAX_RAGE ? `${s.rage}/${MAX_RAGE} (x2)` : `${s.rage}/${MAX_RAGE}`;
+      }
+      if (rageBar) {
+        rageBar.style.width = `${(s.rage / MAX_RAGE) * 100}%`;
+        rageBar.classList.toggle("is-max", s.rage >= MAX_RAGE);
+      }
+
+      const badge = document.querySelector(`.fighter.player-${side} .fighter-passive-badge`);
+      if (badge) {
+        let stateTag = badge.querySelector(".badge-state");
+        if (!stateTag) {
+          stateTag = document.createElement("div");
+          stateTag.className = "badge-state";
+          badge.appendChild(stateTag);
+        }
+
+        const canAfford = s.mp >= PASSIVE_MANA_COST;
+        badge.classList.toggle("is-mana-ready", canAfford && !s.critArmed);
+        badge.classList.toggle("is-crit-armed", s.critArmed);
+
+        if (s.critArmed) {
+          stateTag.textContent = "CRIT SẴN SÀNG";
+        } else if (canAfford) {
+          stateTag.textContent = side === getControllableSide()
+            ? `ẤN CRIT (-${PASSIVE_MANA_COST} MP)`
+            : `ĐỦ MP (-${PASSIVE_MANA_COST})`;
+        } else {
+          stateTag.textContent = `${s.mp}/${PASSIVE_MANA_COST} MP`;
+        }
+      }
+    });
+  }
+
+  function armCritFromPassive(side, options = {}) {
+    const { fromBot = false } = options;
+    const s = state[side];
+    const logEl = document.getElementById("status-log");
+
+    if (!fromBot && side !== getControllableSide()) {
+      return;
+    }
+
+    if (s.critArmed) {
+      if (!fromBot && logEl) {
+        logEl.textContent = `Phe ${side.toUpperCase()} đã sẵn sàng đòn CRIT cho lượt đánh tiếp theo!`;
+      }
+      return;
+    }
+
+    if (s.mp < PASSIVE_MANA_COST) {
+      if (!fromBot && logEl) {
+        logEl.textContent = `Chưa đủ Mana! Cần ${PASSIVE_MANA_COST} MP để kích hoạt nội tại gây CRIT (hiện có ${s.mp}/${PASSIVE_MANA_COST} MP).`;
+      }
+      return;
+    }
+
+    s.mp = clamp(s.mp - PASSIVE_MANA_COST, 0, MAX_MP);
+    s.critArmed = true;
+    renderVitals();
+
+    if (logEl) {
+      const ownerLabel = fromBot ? "Máy (Phe B)" : `Phe ${side.toUpperCase()}`;
+      logEl.textContent = `⚡ ${ownerLabel} kích hoạt nội tại! Đòn đánh tiếp theo sẽ gây CHÍ MẠNG (CRIT)!`;
+    }
+  }
+
+  function tickBotAutoCrit() {
+    if (!isBotSide("b")) return;
+    if (state.b.mp >= PASSIVE_MANA_COST && !state.b.critArmed) {
+      armCritFromPassive("b", { fromBot: true });
+    }
+  }
+
+  function attachPassiveClickHandlers() {
+    const mySide = getControllableSide();
+    ["a", "b"].forEach((side) => {
+      const badge = document.querySelector(`.fighter.player-${side} .fighter-passive-badge`);
+      if (!badge) return;
+
+      const canClick = side === mySide;
+      badge.style.cursor = canClick ? "pointer" : "default";
+      badge.setAttribute("aria-disabled", canClick ? "false" : "true");
+
+      if (!badge.dataset.manaBound) {
+        badge.dataset.manaBound = "1";
+        badge.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (badge.getAttribute("aria-disabled") === "true") return;
+          armCritFromPassive(side, { fromBot: false });
+        });
+      }
+    });
+  }
+
+  function getHpNumber(side) {
+    const el = document.getElementById(`hp-${side}-text`);
+    if (!el) return null;
+    const raw = (el.textContent || "").split("/")[0];
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function setHpValue(side, newHp) {
+    const cleanHp = Math.max(0, Math.round(newHp));
+    const textEl = document.getElementById(`hp-${side}-text`);
+    const barEl = document.getElementById(`hp-${side}-bar`);
+    const fighter = side === "a" ? window.selectedA : window.selectedB;
+    const maxHp = Math.max(1, Number(fighter?.maxHp) || cleanHp || 100);
+
+    if (textEl) {
+      textEl.textContent = textEl.textContent.includes("/")
+        ? `${cleanHp}/${maxHp}`
+        : String(cleanHp);
+    }
+    if (barEl) barEl.style.width = `${clamp((cleanHp / maxHp) * 100, 0, 100)}%`;
+
+    if (side === "a" && typeof window.hpA !== "undefined") window.hpA = cleanHp;
+    if (side === "b" && typeof window.hpB !== "undefined") window.hpB = cleanHp;
+  }
+
+  function triggerCritVisualEffect(attackerSide, defenderSide, totalDmg) {
+    const attacker = attackerSide === "a" ? window.selectedA : window.selectedB;
+
+    if (typeof window.sfx !== "undefined" && window.sfx && typeof window.sfx.crit === "function") {
+      try { window.sfx.crit(attacker?.id); } catch (_) {}
+    }
+
+    if (typeof window.getFighterEffectImg === "function" && typeof window.playFxOnSlot === "function") {
+      const critImg = window.getFighterEffectImg(attacker, "crit");
+      if (critImg) {
+        window.playFxOnSlot("target", critImg, 2200, attackerSide, true);
+      }
+    }
+
+    const stage = document.querySelector(".fighters-stage");
+    if (stage) {
+      stage.classList.remove("hurt-shake");
+      void stage.offsetWidth;
+      stage.classList.add("hurt-shake");
+      setTimeout(() => stage.classList.remove("hurt-shake"), 420);
+    }
+
+    const dmgPopup = document.getElementById(`dmg-${defenderSide}`);
+    if (dmgPopup) {
+      dmgPopup.textContent = `CRIT -${totalDmg}!`;
+      dmgPopup.style.color = "#fde047";
+      dmgPopup.style.fontSize = "24px";
+      dmgPopup.classList.remove("show");
+      void dmgPopup.offsetWidth;
+      dmgPopup.classList.add("show");
+      setTimeout(() => {
+        dmgPopup.style.color = "";
+        dmgPopup.style.fontSize = "";
+      }, 860);
+    }
+  }
+
+  function syncDamagePopupAndExtraDamage(attackerSide, defenderSide, rawDamageLost) {
+    const attState = state[attackerSide];
+    const defState = state[defenderSide];
+
+    let mult = 1;
+    const tags = [];
+    const hadCritArmed = attState.critArmed;
+
+    if (attState.rage >= MAX_RAGE) {
+      mult *= 2;
+      attState.rage = 0;
+      tags.push("NỘ ĐẦY x2");
+    }
+
+    if (attState.critArmed) {
+      mult *= CRIT_MULTIPLIER;
+      attState.critArmed = false;
+      tags.push(`CRIT x${CRIT_MULTIPLIER}`);
+    }
+
+    attState.mp = clamp(attState.mp + MP_GAIN_ON_HIT, 0, MAX_MP);
+    attState.rage = clamp(attState.rage + RAGE_GAIN_ON_HIT, 0, MAX_RAGE);
+    defState.mp = clamp(defState.mp + MP_GAIN_ON_HURT, 0, MAX_MP);
+    defState.rage = clamp(defState.rage + RAGE_GAIN_ON_HURT, 0, MAX_RAGE);
+
+    if (mult > 1 && rawDamageLost > 0) {
+      const totalDmg = Math.max(1, Math.round(rawDamageLost * mult));
+      const extraDmg = Math.max(0, totalDmg - rawDamageLost);
+      const curDefHp = getHpNumber(defenderSide);
+
+      if (extraDmg > 0 && curDefHp !== null) {
+        const nextDefHp = Math.max(0, curDefHp - extraDmg);
+        setHpValue(defenderSide, nextDefHp);
+        defState.lastHp = nextDefHp;
+      }
+
+      if (hadCritArmed || mult >= CRIT_MULTIPLIER) {
+        triggerCritVisualEffect(attackerSide, defenderSide, totalDmg);
+      }
+
+      const logEl = document.getElementById("status-log");
+      if (logEl && tags.length > 0) {
+        logEl.textContent = `${logEl.textContent} [${tags.join(" + ")} -> -${totalDmg} HP]`;
+      }
+    }
+
+    renderVitals();
+  }
+
+  function resetAllVitals() {
+    state.a = { mp: 0, rage: 0, critArmed: false, lastHp: getHpNumber("a") };
+    state.b = { mp: 0, rage: 0, critArmed: false, lastHp: getHpNumber("b") };
+    renderVitals();
+  }
+
+  setInterval(() => {
+    attachPassiveClickHandlers();
+    tickBotAutoCrit();
+
+    const hpA = getHpNumber("a");
+    const hpB = getHpNumber("b");
+    const charA = window.selectedA;
+    const charB = window.selectedB;
+
+    if (
+      charA &&
+      charB &&
+      hpA === Number(charA.maxHp) &&
+      hpB === Number(charB.maxHp) &&
+      state.a.lastHp !== null &&
+      state.b.lastHp !== null &&
+      hpA > state.a.lastHp &&
+      hpB > state.b.lastHp
+    ) {
+      resetAllVitals();
+      return;
+    }
+
+    if (hpA !== null && state.a.lastHp === null) state.a.lastHp = hpA;
+    if (hpB !== null && state.b.lastHp === null) state.b.lastHp = hpB;
+
+    if (hpB !== null && state.b.lastHp !== null && hpB < state.b.lastHp) {
+      const lostB = state.b.lastHp - hpB;
+      state.b.lastHp = hpB;
+      syncDamagePopupAndExtraDamage("a", "b", lostB);
+      state.b.lastHp = getHpNumber("b");
+    } else if (hpB !== null) {
+      state.b.lastHp = hpB;
+    }
+
+    if (hpA !== null && state.a.lastHp !== null && hpA < state.a.lastHp) {
+      const lostA = state.a.lastHp - hpA;
+      state.a.lastHp = hpA;
+      syncDamagePopupAndExtraDamage("b", "a", lostA);
+      state.a.lastHp = getHpNumber("a");
+    } else if (hpA !== null) {
+      state.a.lastHp = hpA;
+    }
+
+    renderVitals();
+  }, 120);
+
+  window.ResourceCombatSystem = {
+    armCritFromPassive,
+    resetAllVitals,
+    getState: () => state
+  };
+})();
     (function prepareArenaData() {
       const selectScreen = document.getElementById("char-select-screen");
       if (selectScreen) selectScreen.style.display = "none";

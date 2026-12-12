@@ -251,3 +251,55 @@ window.generateEasyArithmeticQuestion = generateEasyArithmeticQuestion;
 window.generateHardFractionQuestion = generateHardFractionQuestion;
 window.generateQuestionByDifficulty = generateQuestionByDifficulty;
 window.generateGrade6Question = generateQuestionByDifficulty;
+const TIME_BY_DIFFICULTY = {
+  easy: 5000, // 5 giây cho bên Dễ (đổi thành 5000 nếu bạn muốn 5s, hoặc 12000 cho 12s)
+  hard: 15000  // 15 giây cho bên Khó
+};
+
+function getTimeLimitByDifficulty(difficulty = "easy") {
+  return difficulty === "hard" ? TIME_BY_DIFFICULTY.hard : TIME_BY_DIFFICULTY.easy;
+}
+
+const _baseGenerateQuestionByDifficulty = generateQuestionByDifficulty;
+generateQuestionByDifficulty = function (difficulty = "easy") {
+  const q = _baseGenerateQuestionByDifficulty(difficulty);
+  const ms = getTimeLimitByDifficulty(difficulty);
+  return {
+    ...q,
+    difficulty,
+    timeLimitMs: ms,
+    timeLimitSec: ms / 1000
+  };
+};
+
+window.TIME_BY_DIFFICULTY = TIME_BY_DIFFICULTY;
+window.getTimeLimitByDifficulty = getTimeLimitByDifficulty;
+window.generateQuestionByDifficulty = generateQuestionByDifficulty;
+window.generateGrade6Question = generateQuestionByDifficulty;
+
+(function syncDifficultyTimer() {
+  function hook() {
+    if (typeof window.startTimer !== "function" || window.startTimer._diffHooked) return;
+    const origStartTimer = window.startTimer;
+    const wrapped = function (customMs) {
+      const diff =
+        typeof window.gameDifficulty !== "undefined"
+          ? window.gameDifficulty
+          : typeof window.currentDifficulty !== "undefined"
+          ? window.currentDifficulty
+          : "easy";
+      const ms = typeof customMs === "number" && customMs > 0
+        ? customMs
+        : getTimeLimitByDifficulty(diff);
+      return origStartTimer.call(this, ms);
+    };
+    wrapped._diffHooked = true;
+    window.startTimer = wrapped;
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(hook, 80));
+  } else {
+    setTimeout(hook, 80);
+  }
+})();
